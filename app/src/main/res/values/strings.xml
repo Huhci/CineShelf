@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">CineShelf</string>
     <bool name="language_chinese">false</bool>
-    <string name="screening_room">Your personal screening room</string>
+    <string name="screening_room">Everything you watch, on one shelf.</string>
     <string name="login_tagline">A personal library for the stories you have watched.</string>
     <string name="session_expired">Your session has expired. Please reconnect to Trakt.</string>
     <string name="connect_trakt">Connect to Trakt</string>
