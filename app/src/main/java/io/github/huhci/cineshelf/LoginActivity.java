@@ -21,7 +21,7 @@ import java.util.Locale;
 
 /**
  * Entry screen: one-tap Trakt device login (the app ships with its own Client ID, so no
- * credential fields are shown) plus the demo screening room.
+ * credential fields are shown) plus the offline demo mode.
  */
 public class LoginActivity extends BaseActivity {
 
