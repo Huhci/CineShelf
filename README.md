@@ -251,3 +251,9 @@ TraktPosterLibrary/
 
 - 真实 Trakt 账号完成设备授权后的完整链路（`/users/settings`、`/sync/watched` 全量分页、`/users/{id}/stats` 播放次数、真实 `/users/me/favorites` 与 `/users/me/watchlist` 分页、`/movies/trending` 与 `/shows/trending` 实网数据、退出登录时远端 `revoke`）。
 - 这些路径均按 Trakt 官方 API 文档实现，并在开发阶段核对过响应结构；首次使用真实账号时如遇到异常，可对照上表或提供错误文案再排查。
+
+---
+
+## 许可证
+
+CineShelf 使用 [MIT License](LICENSE) 开源。
