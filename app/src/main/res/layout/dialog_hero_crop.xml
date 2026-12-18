@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingLeft="4dp"
+    android:paddingTop="2dp"
+    android:paddingRight="4dp"
+    android:paddingBottom="2dp">
+
+    <io.github.huhci.cineshelf.SmartCropImageView
+        android:id="@+id/heroCropPreview"
+        android:layout_width="match_parent"
+        android:layout_height="190dp"
+        android:background="@color/start_bg"
+        android:contentDescription="@string/crop_description"
+        android:scaleType="matrix" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="9dp"
+        android:gravity="center"
+        android:text="@string/crop_hint"
+        android:textColor="@color/text_secondary"
+        android:textSize="11sp" />
+</LinearLayout>
