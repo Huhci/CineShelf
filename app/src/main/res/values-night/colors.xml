@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme: modern graphite cinema -->
+    <color name="bg">#0E1014</color>
+    <color name="bg_top">#14171C</color>
+    <color name="bg_mid">#101318</color>
+    <color name="card">#181C22</color>
+    <color name="card_stroke">#262C35</color>
+    <color name="card_alt_start">#20252D</color>
+    <color name="card_alt_end">#1A1E25</color>
+    <color name="input_bg">#15191F</color>
+    <color name="text_primary">#F5F7FA</color>
+    <color name="text_secondary">#A7AFBC</color>
+    <color name="text_muted">#747E8D</color>
+    <color name="accent">#9584C2</color>
+    <color name="accent_light">#B5A8D8</color>
+    <color name="accent_on">#FFFFFF</color>
+    <color name="accent_soft">#2B2735</color>
+    <color name="accent_stroke">#4A405E</color>
+    <color name="show_blue">#88A9C5</color>
+    <color name="gold">#E9BE70</color>
+    <color name="error_red">#FF8A8A</color>
+    <color name="error_bg">#382126</color>
+    <color name="error_stroke">#60343D</color>
+    <color name="white">#FFFFFF</color>
+    <color name="inverse_text">#12161D</color>
+    <color name="chip_bg">#20252C</color>
+    <color name="chip_stroke">#2D343E</color>
+    <color name="chip_text">#C2C8D2</color>
+    <color name="nav_bg">#181C22</color>
+    <color name="nav_stroke">#2A3039</color>
+    <color name="nav_text">#969EAA</color>
+    <color name="divider">#2A3039</color>
+    <color name="stats_overlay">#C614171C</color>
+    <color name="code_start">#0A0F16</color>
+    <color name="code_end">#172130</color>
+    <color name="code_text">#FFFFFF</color>
+    <color name="start_bg">#0B0D12</color>
+    <color name="ic_launcher_bg">#1A1410</color>
+    <color name="badge_rating_bg">#CC0B0F16</color>
+    <color name="badge_dark">#B3000000</color>
+</resources>
