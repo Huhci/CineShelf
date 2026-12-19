@@ -1,7 +1,7 @@
 #requires -Version 5.1
 <#
 .SYNOPSIS
-    Builds CineShelf-v0.3.0.apk without Gradle, using only the Android SDK
+    Builds CineShelf-v0.3.1.apk without Gradle, using only the Android SDK
     build-tools (aapt2, d8, zipalign, apksigner) and a JDK (javac, jar, keytool).
 
 .EXAMPLE
@@ -12,8 +12,8 @@ param(
     [string]$JdkHome = $env:JAVA_HOME,
     [string]$SdkRoot = $env:ANDROID_HOME,
     [string]$Python = "",
-    [int]$VersionCode = 4,
-    [string]$VersionName = "0.3.0"
+    [int]$VersionCode = 5,
+    [string]$VersionName = "0.3.1"
 )
 
 $ErrorActionPreference = "Stop"
@@ -47,7 +47,7 @@ $dexDir = Join-Path $buildDir "dex"
 $distDir = Join-Path $root "dist"
 $keystoreDir = Join-Path $root "keystore"
 $keystore = Join-Path $keystoreDir "debug.keystore"
-$outApk = Join-Path $distDir "CineShelf-v0.3.0.apk"
+$outApk = Join-Path $distDir ("CineShelf-v{0}.apk" -f $VersionName)
 
 # ---------------------------------------------------------------------------
 # Locate JDK

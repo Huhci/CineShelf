@@ -4,7 +4,7 @@
 
 - 应用名：**CineShelf**（中文名「影片轨迹」）
 - 包名：`io.github.huhci.cineshelf`
-- 版本：**0.3.0**（versionCode 4）
+- 版本：**0.3.1**（versionCode 5）
 - 系统要求：Android 8.0+（minSdk 26），targetSdk 36
 - 技术实现：纯 Java + Android Framework，**零第三方依赖、无 AndroidX、无 RecyclerView、无 Gradle**，由仓库内的 `build.ps1` 调用 Android SDK 命令行工具直接构建
 
@@ -15,7 +15,7 @@
 当前版本 APK 位于：
 
 ```
-docs/downloads/CineShelf-v0.3.0.apk
+docs/downloads/CineShelf-v0.3.1.apk
 ```
 
 安装方式（任选其一）：
@@ -24,7 +24,7 @@ docs/downloads/CineShelf-v0.3.0.apk
 2. 手机开启 USB 调试后，用 adb 安装：
 
 ```powershell
-adb install -r ".\docs\downloads\CineShelf-v0.3.0.apk"
+adb install -r ".\docs\downloads\CineShelf-v0.3.1.apk"
 ```
 
 > 这是使用本地构建密钥签名的 APK（APK Signature Scheme v2/v3，应用本身关闭可调试标记）。构建脚本会在本机的 `keystore\debug.keystore` 不存在时自动生成；该签名文件不会提交到 GitHub。同一台电脑上重新构建会复用本地签名，可直接覆盖升级；如果删除了本机 `keystore` 目录，需要先卸载旧版再安装新 APK。
@@ -37,7 +37,7 @@ adb install -r ".\docs\downloads\CineShelf-v0.3.0.apk"
 
 - GitHub 仓库：<https://github.com/Huhci/CineShelf>
 - 在线主页：<https://huhci.github.io/CineShelf/>
-- GitHub Release：<https://github.com/Huhci/CineShelf/releases/tag/v0.3.0>
+- GitHub Release：<https://github.com/Huhci/CineShelf/releases/tag/v0.3.1>
 
 该仓库已在 **Settings → Pages** 中设置为从 `main` 分支的 **`/docs`** 目录发布。页面不依赖构建工具或外部 CDN，截图和下载文件都保存在仓库内。
 
@@ -45,14 +45,14 @@ adb install -r ".\docs\downloads\CineShelf-v0.3.0.apk"
 
 ## 二、登录与进入方式
 
-登录页只保留一种登录方式：**直接登录 Trakt**。界面不出现任何 Client ID / Client Secret / Token 输入框，也不提供「绑定 API」或「用户名查看」，打开即可一键授权；下方另保留「先逛逛演示模式 →」入口。
+登录页上方是固定 3 列的 13 张电影/剧集海报墙（原 12 部演示作品 + 《黑客帝国》），排布为 `4 / 0.5+3+0.5 / 4`：第 1、3 列各 4 张完整海报逐行对齐；第 2 列为顶部半张 + 3 张完整 + 底部半张。三列最顶端和最底端严格对齐，第 2 列 3 张完整海报的垂直中心分别对准第 1、3 列相邻海报空隙中心；顶部半张显示海报下半部分，底部半张显示海报上半部分。背景为跟随系统的纯白 / 纯黑；底部登录区只保留「使用 Trakt 登录」与「先逛逛演示模式 →」两个入口，不显示 CineShelf 文字、Logo 或任何 Client ID / Client Secret / Token 输入框，也不提供「绑定 API」或「用户名查看」。
 
 ### 方式 A：直接登录 Trakt（OAuth Device Code Flow，推荐）
 
 Client ID 已内置在应用中（无需 Client Secret），使用 Trakt 官方设备码流程（Redirect URI 为 `urn:ietf:wg:oauth:2.0:oob`）：
 
 1. 在登录页点击「使用 Trakt 登录」。
-2. 应用向 Trakt 申请一次性设备验证码，自动打开 `https://auth.trakt.tv/activate`，并在页面下方显示一个类似 `ABCD-1234` 的**验证码**与剩余有效期倒计时（可点「打开 Trakt 授权页面」再次打开浏览器）。
+2. 应用向 Trakt 申请一次性设备验证码，自动打开带验证码的深链接 `https://auth.trakt.tv/activate/{user_code}`，Trakt 页面会尝试预填验证码；页面下方仍显示完整链接、验证码与剩余有效期倒计时（可点「打开带验证码的 Trakt 链接」再次打开浏览器）。
 3. 在浏览器里登录 Trakt，输入页面上的验证码并点击授权。
 4. 回到应用，页面显示「等待授权…」，应用按 Trakt 返回的间隔自动轮询。授权完成后自动跳转主界面并开始同步。
    - 验证码通常 10 分钟有效；过期、被拒绝、网络异常等都会给出提示，可点「取消授权」后重新获取。
@@ -82,14 +82,14 @@ Client ID 已内置在应用中（无需 Client Secret），使用 Trakt 官方�
 
 ### 1. 库页
 
-- **顶部用户与统计卡**：圆形 Trakt 头像、用户名、同步时间与刷新按钮；统计卡恢复紧凑尺寸，高 136dp，与设置页账号卡一致。背景只能使用手动选择的电影海报或设备上传图片，并可在裁切预览中拖动调整位置；裁切结果铺满背景框，并加暗色遮罩以突出统计数字。
+- **顶部用户与统计卡**：圆形 Trakt 头像、用户名、同步时间与刷新按钮；统计卡使用 2.05:1 的横版比例（手机上约 185dp 高,比上一版 1.85:1 矮约 10%），用户名与刷新按钮已移入横版海报区域,卡内字体加大并加粗,头像行、概览行与四项统计均匀分布在横版区域内;与设置页账号卡及裁切预览保持同一 2.05:1 比例,逐像素呈现裁剪结果（WYSIWYG）。背景可使用电影海报、剧集季海报或设备上传图片，并可在裁切预览中拖动调整位置；裁切结果铺满背景框，并加遮罩以突出统计数字。
   - **播放次数**：优先读取 Trakt stats 中电影 `plays` 与剧集集数 `plays` 的总和；接口不可用时回退到已同步条目的播放次数。
   - **电影（部）/ 剧集（部）/ 总集数（集）**：分别对应已看电影数量、已看剧集数量，以及 `/sync/watched/shows` 中 `plays > 0` 的去重集数（含特别篇）。
 - **筛选 chips**：全部 / 电影 / 剧集，附带数量。
 - **排序按钮**：点击循环切换「最近观看 ⇅」「评分最高 ⇅」「年份最新 ⇅」「名称排序 ⇅」（名称按当前界面语言排序）。
 - **海报墙**：3 列海报网格，卡片带「电影 / 剧集」角标、评分角标、电影重看次数（如 `×2`）或剧集已看集数角标；标题下方显示年份与时长（剧集显示季数）。海报未加载出来时用按标题生成的渐变色占位海报。
 - **详情弹层**：点任意海报打开全屏透明弹层。海报在上方区域居中显示，尺寸较可用区域再缩小 10%，并让海报与信息区之间保留接近左右留白的距离。下方固定信息面板显示标题、评分、元数据和观看记录；简介默认缩略并提供「全文」按钮，点击后只在信息面板内部滚动，面板背景固定。海报周围透明区域会关闭弹层，四周遮罩保持暗色，点击海报本身不会关闭。库页、最爱、待看、热播均显示对应观看记录。中文系统请求中文 Trakt 译文，其他系统语言请求英文译文，缺少翻译时回退原文。
-- **同步状态行**：同步中显示进度与文案；失败时以红字显示原因并保留已缓存的库；空库或失败时显示空态卡片与「重试」按钮。
+- **同步状态行**：同步中显示进度与文案；首次同步或加载空态只显示转圈进度与提示文案（不再显示投影机图标），同步失败或真正空库时隐藏转圈并显示空态及「重试」按钮。
 - **右上角刷新**：立即重新同步。
 - **登录过期**：同步或刷新 Token 时若确认会话已失效（401 且无法刷新），自动清理本机会话并回到登录页，顶部提示「登录已过期，请重新登录」。
 
@@ -107,8 +107,8 @@ Client ID 已内置在应用中（无需 Client Secret），使用 Trakt 官方�
 
 ### 3. 设置页
 
-- **账号卡**：紧凑横版卡片（136dp 高），圆形 Trakt 头像、用户名、连接状态、立即同步与最近同步时间，中间没有分隔横线；背景与库页统计卡共用所选节目的海报，并在本机智能裁切。
-- **背景海报**：在「设置 → 横版背景海报」中选择一部电影的海报，或从设备上传图片；随后在预览中拖动图片手动裁切。统计卡和账号卡均为 136dp 高，裁切位置保存在本机。背景不再从最爱随机选择，也不使用剧集海报。
+- **账号卡**：2.05:1 横版卡片（手机上约 185dp 高），圆形 Trakt 头像、用户名、连接状态、立即同步与最近同步时间，中间没有分隔横线；背景与库页统计卡共用同一张已选海报和同一裁切位置。
+- **背景海报**：在「设置 → 横版背景海报 → 选择背景海报」中打开海报选择器:顶部有搜索栏,可按标题实时过滤;下方按「我的最爱 → 待看列表 → 观看历史」的顺序分区展示推荐,各分区内按标题字母顺序排列,电影与剧集混合、不再按类型分类,同一作品在多处出现时只保留首次出现的一份。点电影直接进入裁切;点剧集通过 Trakt 公开季接口拉取各季海报并弹出季海报网格（每行 3 个,带海报预览与集数）,选择某一季后进入裁切。也可从设备上传图片后裁切。裁切预览与统计卡、账号卡同为 2.05:1（`HeroFrameLayout`，比上一版矮约 10%），因此裁剪完看到的就是卡片显示的。选择结果（作品、季号、季海报 URL、裁切焦点）保存在本机并在重启后恢复；切换电影或上传图片时会清理季状态。
 - **立即同步**：同时触发库与列表同步。
 - **退出登录**：弹出自定义确认弹层（跟随当前主题配色，浅色模式下也不会变回系统白底），确认后清空本机登录凭证、库/列表缓存、详情缓存和海报缓存，尽力调用 Trakt 撤销接口，并回到登录页；外观偏好（深色模式、主题色、自动隐藏开关）会保留。
 - **显示模式**：支持跟随系统、浅色、深色三种模式；跟随系统时随 Android 系统外观自动切换。
@@ -121,7 +121,7 @@ Client ID 已内置在应用中（无需 Client Secret），使用 Trakt 官方�
 ## 四、外观与图标设计
 
 - **启动图标**：奶油色底（`#F7F4E9`）配蓝、绿、淡紫三张错落海报卡片的图标；同时提供各密度 PNG（mdpi 48 至 xxxhdpi 192，含圆形版本与 108dp 自适应前景 PNG）和 `mipmap-anydpi-v26` 自适应图标（纯色背景 + 前景层），在 Android 8.0+ 桌面、应用抽屉与旧版启动器中均可正常显示。
-- **胶片元素**：登录页品牌区下方使用胶片齿孔分隔线（`FilmStripView`），列表页分区标题带胶片色条。
+- **胶片元素**：胶片齿孔分隔线（`FilmStripView`），列表页分区标题带胶片色条。
 - **排版**：使用 Android `sans-serif` / `sans-serif-medium` 无衬线字体，统一字重与行距；卡片采用克制圆角、细描边与柔和阴影。
 - **双主题 + 程序化调色**：`values/colors.xml` 与 `values-night/colors.xml` 提供中性色；Monet 风格色调与派生 Drawable 由 `Palette` / `Skin` 生成。`ThemeManager` 支持跟随系统或显式浅色/深色。
 
@@ -134,7 +134,7 @@ Client ID 已内置在应用中（无需 Client Secret），使用 Trakt 官方�
 3. 列表同步：我的最爱、待看列表与电影/剧集热播分页读取后合并排序；热门内容不设固定数量上限。
 4. 请求头包含 `trakt-api-version: 2`、`trakt-api-key: <内置 Client ID>`、`Authorization: Bearer <Access Token>`。遇到 401 时若有 Refresh Token 会同步刷新后重试一次。
 5. 若条目缺少海报路径，懒加载 `GET /movies/{id}?extended=full` 或 `GET /shows/{id}?extended=full`，详情缓存为带 `zh`/`en` 语言后缀的 `files/details/*.json`；海报图片缓存为 `files/posters/*` 并配内存 LruCache；WebP 路径自动补全 `https://`。
-6. 横版背景：统计卡 / 账号卡使用用户选择的电影海报或上传图片。选择后在裁切预览中拖动图片，焦点坐标保存在 `SharedPreferences`，再通过 `SmartCropImageView` 以相同焦点显示在两个 136dp 背景卡中。网络海报仍使用图片缓存，上传图片复制到应用私有目录；图片解码最大宽度为 1280。
+6. 横版背景：统计卡 / 账号卡可使用电影海报、剧集季海报或上传图片；剧集季海报来自公开接口 `GET /shows/{id|slug}/seasons?extended=full`（仅需 `trakt-api-version` 与 `trakt-api-key`），按季号排序并跳过无海报的季。选择时先在带搜索栏的选择器中按「我的最爱 → 待看列表 → 观看历史」分区（区内按标题字母序、电影剧集混合不分类）定位作品,选择后在 2.05:1 的裁切预览中拖动图片，焦点坐标保存在 `SharedPreferences`，再通过 `SmartCropImageView` 以相同焦点和相同比例显示在统计卡与账号卡中（`HeroFrameLayout`）。网络海报仍使用图片缓存，上传图片复制到应用私有目录；图片解码最大宽度为 1280。
 
 ### 隐私与本地存储
 
@@ -164,10 +164,10 @@ cd "D:\AI projects\TraktPosterLibrary"
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-可选参数（默认 `VersionCode=4`、`VersionName="0.3.0"`）：
+可选参数（默认 `VersionCode=5`、`VersionName="0.3.1"`）：
 
 ```powershell
-.\build.ps1 -JdkHome "C:\Program Files\Java\jdk-17" -SdkRoot "C:\Android\Sdk" -Python "D:\Python\python.exe" -VersionCode 4 -VersionName "0.3.0"
+.\build.ps1 -JdkHome "C:\Program Files\Java\jdk-17" -SdkRoot "C:\Android\Sdk" -Python "D:\Python\python.exe" -VersionCode 5 -VersionName "0.3.1"
 ```
 
 > 如果 JDK 在 `C:\Users\<你>\AppData\Local\Temp\opencode\jdk\...` 这类上级目录下，脚本会自动向下寻找包含 `bin\javac.exe` 的子目录，无需手动指定。
@@ -181,7 +181,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 5. `tools\add_dex.py` 把 `classes.dex` 写入 APK
 6. `zipalign -f 4` 对齐
 7. 若 `keystore\debug.keystore` 不存在则用 `keytool` 生成（storepass/keypass `android`，alias `androiddebugkey`）
-8. `apksigner sign` 签名，`apksigner verify` 校验，输出 `dist\CineShelf-v0.3.0.apk`
+8. `apksigner sign` 签名，`apksigner verify` 校验，输出 `dist\CineShelf-v0.3.1.apk`
 
 每次构建都会清空并重建 `build\` 目录，keystore 会被保留。脚本对每个外部命令都检查 `$LASTEXITCODE`，失败时以非零退出码结束。
 
@@ -192,7 +192,7 @@ TraktPosterLibrary/
 ├─ build.ps1                      # 无 Gradle 构建脚本
 ├─ tools/add_dex.py               # 将 classes.dex 写入 APK 的小工具
 ├─ keystore/debug.keystore        # 调试签名密钥（首次构建自动生成）
-├─ dist/CineShelf-v0.3.0.apk
+├─ dist/CineShelf-v0.3.1.apk
 └─ app/src/main/
    ├─ AndroidManifest.xml
    ├─ java/io/github/huhci/cineshelf/
@@ -228,7 +228,7 @@ TraktPosterLibrary/
 | 播放次数与 Trakt 页面不一致 | 优先使用 stats 中的电影 plays + 剧集 episodes plays；接口失败时使用已同步记录中的播放次数，重新同步即可更新 |
 | 热播里有条目显示渐变占位图 | 该条目的 Trakt/TMDB 元数据没有海报（或图片 CDN 暂时无法访问）；打开详情时会尝试懒加载补全海报 |
 | 海报不显示，只有渐变占位图 | 图片 CDN（image.tmdb.org）暂时无法访问；重新进入列表页或点刷新重试 |
-| 统计卡背景裁切位置不理想 | 在「设置 → 横版背景海报」重新选择电影海报或上传图片，然后在预览中拖动到合适位置 |
+| 统计卡背景裁切位置不理想 | 在「设置 → 横版背景海报」重新选择电影海报、剧集季海报或上传图片，然后在预览中拖动到合适位置 |
 | 提示「登录已过期，请重新登录」 | Refresh Token 已失效或被撤销，重新走一遍 Trakt 登录即可 |
 
 ---
@@ -237,9 +237,15 @@ TraktPosterLibrary/
 
 **已在 Windows + Android 模拟器（Medium_Phone_API_36.1，Android 16 / API 36，1080×2400）实机验证：**
 
-- 调试构建完整通过：`aapt2` → `javac` → `d8` → `zipalign` → `apksigner sign/verify`，APK 版本 0.3.0（versionCode 4）。
-- 登录页：仅保留「直接登录 Trakt」与演示入口，无任何凭证输入框；使用内置 Client ID 真实请求 `POST https://auth.trakt.tv/oauth/device/code` 成功获得验证码（实测显示 8 位验证码与 9 分多钟倒计时），并自动打开浏览器授权页；返回应用后显示「等待授权…」轮询状态。
+- 调试构建完整通过：`aapt2` → `javac` → `d8` → `zipalign` → `apksigner sign/verify`，APK 版本 0.3.1（versionCode 5）。
+- 登录页：13 张不同海报按 3 列 `4 / 0.5+3+0.5 / 4` 排布，三列顶底对齐、半张裁切方向正确；白/黑系统背景、底部登录区无品牌文字与图标，仅保留「使用 Trakt 登录」与「先逛逛演示模式 →」两个入口；使用内置 Client ID 真实请求 `POST https://auth.trakt.tv/oauth/device/code` 成功获得验证码，并自动打开带验证码的 Trakt 深链接 `https://auth.trakt.tv/activate/{user_code}`；海报加载完成、浅色/深色与中英文均已截图核对。
+- 首次同步空态：同步中只显示转圈进度与「正在同步观看记录… / 正在准备演示数据…」文案，无投影机图标；加载完成后转圈隐藏。
 - 演示模式库页：统计卡显示播放次数、7 部电影、5 部剧集、211 集；3 列海报墙、电影角标 `×2`/`×3`、剧集集数角标、筛选 chips、排序按钮、全部海报正常加载。
+- 设置页账号卡横版区：改用与主页统计卡相同的主题遮罩（浅色亮遮罩+深色文字、深色暗遮罩+白字），切换深/浅模式即时跟随，不再常驻深色。
+- 海报与翻译加载：同一海报 URL 的并发请求合并为一次下载/解码且过期结果不再回填；翻译按标题合并为一次请求、独立线程池、失败 5 分钟内不再重试；海报选择器仅加载可视区域附近的海报/详情/翻译；图片超时缩短。模拟器 monkey 压力点击共 670 次，进程存活、崩溃日志为空。
+- 横版选择器：顶部搜索栏可按标题实时过滤（英文演示数据搜 `Dune` 只命中 1 部）;无关键词时按「我的最爱 → 待看列表 → 观看历史」分区展示,区内按标题字母顺序、电影与剧集混合不分类。
+- 主页横版：用户名、同步状态与刷新按钮已移入横版海报区域,卡内字体加大加粗,头像行/概览行/四项统计均匀分布,深色模式下刷新图标仍清晰可辨。
+- 横版背景海报：电影（星际穿越）直接裁切；剧集《绝命毒师》经 Trakt 公开季接口拉取到特别篇 + 第 1–5 季，选择第 2 季裁切后保存，预览框与统计卡/账号卡比例均为 2.05:1（实测裁切预览约 918×448、账号卡 996×486），裁剪画面与卡片显示一致；重启后选择结果（绝命毒师 · 第 2 季 · 手动裁切）与画面恢复正常。
 - 底部悬浮导航：三页切换正常；向下滚动时导航栏收起、向上滚动/回到顶部时恢复；在设置中关闭「自动隐藏」后滚动时导航栏保持常驻。
 - 列表页：我的最爱与待看列表三列海报网格、最近热播三列网格（混合电影与剧集，含热度角标与占位海报）；滚动隐藏/恢复导航正常。
 - 详情弹层（深浅主题下均检查）：海报、类型/评分角标、本地化类型标签、观看记录三栏、最近观看时间、缩略简介、「全文」按钮、「在 Trakt 查看 ↗」与关闭按钮布局正常，配色跟随当前主题与强调色。海报与固定信息面板之间保留留白；点击「全文」后简介只在信息面板内滚动，区域外内容被裁切。
