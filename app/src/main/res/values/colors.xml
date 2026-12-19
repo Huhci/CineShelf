@@ -2,6 +2,7 @@
 <resources>
     <!-- Light theme: clean gallery neutral -->
     <color name="bg">#F5F7FA</color>
+    <color name="login_bg">#FFFFFF</color>
     <color name="bg_top">#FAFBFC</color>
     <color name="bg_mid">#F6F8FA</color>
     <color name="card">#FFFFFF</color>
