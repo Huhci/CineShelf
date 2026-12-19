@@ -24,10 +24,10 @@
             android:paddingRight="16dp"
             android:paddingBottom="126dp">
 
-            <FrameLayout
+            <io.github.huhci.cineshelf.HeroFrameLayout
                 android:id="@+id/accountCard"
                 android:layout_width="match_parent"
-                android:layout_height="136dp"
+                android:layout_height="wrap_content"
                 android:background="@drawable/bg_card"
                 android:clipToOutline="true">
 
@@ -39,20 +39,21 @@
                     android:scaleType="centerCrop" />
 
                 <View
+                    android:id="@+id/accountBackdropScrim"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="#AA0D1118" />
+                    android:background="@color/stats_overlay" />
 
                 <LinearLayout
                     android:id="@+id/accountCardContent"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:gravity="bottom"
+                    android:gravity="center_vertical"
                     android:orientation="vertical"
                     android:paddingLeft="16dp"
-                    android:paddingTop="14dp"
+                    android:paddingTop="12dp"
                     android:paddingRight="16dp"
-                    android:paddingBottom="14dp">
+                    android:paddingBottom="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -61,8 +62,8 @@
                     android:orientation="horizontal">
 
                     <FrameLayout
-                        android:layout_width="48dp"
-                        android:layout_height="48dp">
+                        android:layout_width="52dp"
+                        android:layout_height="52dp">
 
                         <TextView
                             android:id="@+id/settingsAvatar"
@@ -74,7 +75,8 @@
                             android:includeFontPadding="false"
                             android:text="C"
                             android:textColor="@color/accent_light"
-                            android:textSize="20sp" />
+                            android:textSize="22sp"
+                            android:textStyle="bold" />
 
                         <ImageView
                             android:id="@+id/settingsAvatarImage"
@@ -106,11 +108,13 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
-                            android:fontFamily="sans-serif-medium"
+                            android:fontFamily="sans-serif"
+                            android:includeFontPadding="false"
                             android:singleLine="true"
                             android:text="@string/trakt_user"
                             android:textColor="#FFFFFFFF"
-                            android:textSize="16sp" />
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/settingsAccountMeta"
@@ -121,31 +125,37 @@
                             android:maxLines="2"
                             android:text="@string/connected_account_placeholder"
                             android:textColor="#E6FFFFFF"
-                            android:textSize="11.5sp" />
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/settingsPlanBadge"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:layout_marginTop="5dp"
                             android:background="@drawable/bg_demo_banner"
                             android:includeFontPadding="false"
-                            android:paddingLeft="7dp"
-                            android:paddingTop="2dp"
-                            android:paddingRight="7dp"
-                            android:paddingBottom="2dp"
+                            android:paddingLeft="9dp"
+                            android:paddingTop="3dp"
+                            android:paddingRight="9dp"
+                            android:paddingBottom="3dp"
                             android:text="Trakt VIP"
                             android:textColor="#FFFFFFFF"
-                            android:textSize="9.5sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
 
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
                 <LinearLayout
                     android:id="@+id/syncActionRow"
                     android:layout_width="match_parent"
-                    android:layout_height="42dp"
-                    android:layout_marginTop="2dp"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="8dp"
                     android:background="@android:color/transparent"
                     android:clickable="true"
                     android:focusable="true"
@@ -160,7 +170,7 @@
                         android:gravity="center_vertical"
                         android:text="@string/sync_now"
                         android:textColor="#FFFFFFFF"
-                        android:textSize="13.5sp"
+                        android:textSize="15.5sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -169,18 +179,21 @@
                         android:layout_height="wrap_content"
                         android:text="@string/not_synced"
                         android:textColor="#E6FFFFFF"
-                        android:textSize="11.5sp" />
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/syncChevron"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginLeft="6dp"
                         android:text="›"
                         android:textColor="#CCFFFFFF"
-                        android:textSize="20sp" />
+                        android:textSize="22sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
                 </LinearLayout>
-            </FrameLayout>
+            </io.github.huhci.cineshelf.HeroFrameLayout>
 
             <LinearLayout
                 android:id="@+id/heroSettingsCard"
@@ -396,7 +409,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="v0.3.0  ›"
+                        android:text="v0.3.1  ›"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
