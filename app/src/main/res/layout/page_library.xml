@@ -5,107 +5,11 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <!-- Header -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingLeft="18dp"
-        android:paddingTop="10dp"
-        android:paddingRight="18dp"
-        android:paddingBottom="4dp">
-
-        <FrameLayout
-            android:layout_width="42dp"
-            android:layout_height="42dp">
-
-            <TextView
-                android:id="@+id/libraryLogoBox"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@drawable/bg_avatar_circle"
-                android:fontFamily="sans-serif-medium"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:text="C"
-                android:textColor="@color/accent_light"
-                android:textSize="15sp" />
-
-            <ImageView
-                android:id="@+id/libraryAvatarImage"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@drawable/bg_avatar_circle"
-                android:clipToOutline="true"
-                android:contentDescription="@string/avatar_description"
-                android:scaleType="centerCrop"
-                android:visibility="gone" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginLeft="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/libraryUserName"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:text="CineShelf"
-                android:textColor="@color/text_primary"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <View
-                    android:id="@+id/headerStatusDot"
-                    android:layout_width="6dp"
-                    android:layout_height="6dp"
-                    android:background="@drawable/bg_status_dot"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/subtitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginLeft="5dp"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:singleLine="true"
-                    android:text="@string/waiting_sync"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11.5sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <ImageButton
-            android:id="@+id/btnRefresh"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
-            android:background="@drawable/bg_icon_button"
-            android:contentDescription="@string/refresh"
-            android:padding="10dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_refresh"
-            android:tint="@color/text_primary" />
-    </LinearLayout>
-
-    <!-- Statistics card -->
-    <FrameLayout
+    <!-- Statistics card with the account header and refresh action inside -->
+    <io.github.huhci.cineshelf.HeroFrameLayout
         android:id="@+id/statsCard"
         android:layout_width="match_parent"
-        android:layout_height="136dp"
+        android:layout_height="wrap_content"
         android:layout_marginLeft="16dp"
         android:layout_marginTop="12dp"
         android:layout_marginRight="16dp"
@@ -132,165 +36,268 @@
             android:layout_height="match_parent"
             android:gravity="center_vertical"
             android:orientation="vertical"
-            android:paddingLeft="14dp"
+            android:paddingLeft="16dp"
             android:paddingTop="14dp"
             android:paddingRight="14dp"
             android:paddingBottom="14dp">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="0dp"
+            <!-- Account header: avatar, username, sync status and refresh -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:letterSpacing="0.12"
-                android:text="@string/stats_overview"
-                android:textColor="@color/text_secondary"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="TRAKT"
-                android:textColor="@color/text_muted"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+                <FrameLayout
+                    android:layout_width="46dp"
+                    android:layout_height="46dp">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
+                    <TextView
+                        android:id="@+id/libraryLogoBox"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_avatar_circle"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="C"
+                        android:textColor="@color/accent_light"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/libraryAvatarImage"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_avatar_circle"
+                        android:clipToOutline="true"
+                        android:contentDescription="@string/avatar_description"
+                        android:scaleType="centerCrop"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/libraryUserName"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif"
+                        android:includeFontPadding="false"
+                        android:singleLine="true"
+                        android:text="CineShelf"
+                        android:textColor="@color/text_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <View
+                            android:id="@+id/headerStatusDot"
+                            android:layout_width="7dp"
+                            android:layout_height="7dp"
+                            android:background="@drawable/bg_status_dot"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/subtitle"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginLeft="5dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:includeFontPadding="false"
+                            android:singleLine="true"
+                            android:text="@string/waiting_sync"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/btnRefresh"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginLeft="8dp"
+                    android:background="@drawable/bg_icon_button"
+                    android:contentDescription="@string/refresh"
+                    android:padding="9dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_refresh"
+                    android:tint="@color/text_primary" />
+            </LinearLayout>
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <TextView
-                     android:id="@+id/statPlays"
-                     android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif"
-                     android:includeFontPadding="false"
-                     android:gravity="center"
-                      android:text="0"
-                    android:textColor="@color/text_primary"
-                    android:textSize="21sp"
+                    android:layout_weight="1"
+                    android:letterSpacing="0.12"
+                    android:text="@string/stats_overview"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12.5sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:includeFontPadding="false"
+                    android:text="TRAKT"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:gravity="center"
-                     android:text="@string/plays_label"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/statPlays"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="0"
+                        android:textColor="@color/text_primary"
+                        android:textSize="26sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="@string/plays_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/statMovies"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="0"
+                        android:textColor="@color/text_primary"
+                        android:textSize="26sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="@string/movies_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/statShows"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="0"
+                        android:textColor="@color/text_primary"
+                        android:textSize="26sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="@string/shows_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/statEpisodes"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="0"
+                        android:textColor="@color/text_primary"
+                        android:textSize="26sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:text="@string/episodes_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <TextView
-                     android:id="@+id/statMovies"
-                     android:layout_width="match_parent"
-                     android:layout_height="wrap_content"
-                     android:fontFamily="sans-serif"
-                     android:includeFontPadding="false"
-                     android:gravity="center"
-                     android:text="0"
-                    android:textColor="@color/text_primary"
-                    android:textSize="21sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                     android:layout_width="match_parent"
-                     android:layout_height="wrap_content"
-                     android:layout_marginTop="4dp"
-                     android:includeFontPadding="false"
-                     android:gravity="center"
-                      android:text="@string/movies_label"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <TextView
-                     android:id="@+id/statShows"
-                     android:layout_width="match_parent"
-                     android:layout_height="wrap_content"
-                     android:fontFamily="sans-serif"
-                     android:includeFontPadding="false"
-                     android:gravity="center"
-                     android:text="0"
-                    android:textColor="@color/text_primary"
-                    android:textSize="21sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                     android:layout_width="match_parent"
-                     android:layout_height="wrap_content"
-                     android:layout_marginTop="4dp"
-                     android:includeFontPadding="false"
-                     android:gravity="center"
-                      android:text="@string/shows_label"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp" />
-             </LinearLayout>
-
-             <LinearLayout
-                 android:layout_width="0dp"
-                 android:layout_height="wrap_content"
-                 android:layout_weight="1"
-                  android:gravity="center"
-                 android:orientation="vertical">
-
-                 <TextView
-                     android:id="@+id/statEpisodes"
-                     android:layout_width="match_parent"
-                     android:layout_height="wrap_content"
-                     android:fontFamily="sans-serif-medium"
-                     android:includeFontPadding="false"
-                     android:gravity="center"
-                     android:text="0"
-                     android:textColor="@color/text_primary"
-                     android:textSize="21sp"
-                     android:textStyle="bold" />
-
-                 <TextView
-                      android:layout_width="match_parent"
-                     android:layout_height="wrap_content"
-                     android:layout_marginTop="4dp"
-                      android:includeFontPadding="false"
-                      android:gravity="center"
-                       android:text="@string/episodes_label"
-                     android:textColor="@color/text_secondary"
-                     android:textSize="10.5sp" />
         </LinearLayout>
-         </LinearLayout>
-        </LinearLayout>
-    </FrameLayout>
+    </io.github.huhci.cineshelf.HeroFrameLayout>
 
     <!-- Filter chips + sort -->
     <LinearLayout
@@ -321,8 +328,8 @@
                     android:background="@drawable/bg_chip_selected"
                     android:clickable="true"
                     android:focusable="true"
-                    android:includeFontPadding="false"
                     android:gravity="center"
+                    android:includeFontPadding="false"
                     android:paddingLeft="14dp"
                     android:paddingTop="8dp"
                     android:paddingRight="14dp"
@@ -340,6 +347,7 @@
                     android:background="@drawable/bg_chip"
                     android:clickable="true"
                     android:focusable="true"
+                    android:gravity="center"
                     android:includeFontPadding="false"
                     android:paddingLeft="14dp"
                     android:paddingTop="8dp"
@@ -357,6 +365,7 @@
                     android:background="@drawable/bg_chip"
                     android:clickable="true"
                     android:focusable="true"
+                    android:gravity="center"
                     android:includeFontPadding="false"
                     android:paddingLeft="14dp"
                     android:paddingTop="8dp"
@@ -376,6 +385,7 @@
             android:background="@drawable/bg_chip"
             android:clickable="true"
             android:focusable="true"
+            android:gravity="center"
             android:includeFontPadding="false"
             android:paddingLeft="13dp"
             android:paddingTop="8dp"
@@ -453,21 +463,14 @@
             android:paddingBottom="120dp"
             android:visibility="gone">
 
-            <FrameLayout
-                android:id="@+id/emptyIconBox"
-                android:layout_width="68dp"
-                android:layout_height="68dp"
-                android:background="@drawable/bg_demo_banner">
-
-                <ImageView
-                    android:id="@+id/emptyIcon"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_projector"
-                    android:tint="@color/accent" />
-            </FrameLayout>
+            <ProgressBar
+                android:id="@+id/emptyProgress"
+                style="?android:attr/progressBarStyle"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:indeterminate="true"
+                android:indeterminateTint="@color/accent"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/emptyTitle"
@@ -512,4 +515,3 @@
         </LinearLayout>
     </FrameLayout>
 </LinearLayout>
-
