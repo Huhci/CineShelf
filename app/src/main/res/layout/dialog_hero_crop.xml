@@ -8,13 +8,18 @@
     android:paddingRight="4dp"
     android:paddingBottom="2dp">
 
-    <io.github.huhci.cineshelf.SmartCropImageView
-        android:id="@+id/heroCropPreview"
+    <io.github.huhci.cineshelf.HeroFrameLayout
         android:layout_width="match_parent"
-        android:layout_height="190dp"
-        android:background="@color/start_bg"
-        android:contentDescription="@string/crop_description"
-        android:scaleType="matrix" />
+        android:layout_height="wrap_content">
+
+        <io.github.huhci.cineshelf.SmartCropImageView
+            android:id="@+id/heroCropPreview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/start_bg"
+            android:contentDescription="@string/crop_description"
+            android:scaleType="matrix" />
+    </io.github.huhci.cineshelf.HeroFrameLayout>
 
     <TextView
         android:layout_width="match_parent"
