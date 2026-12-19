@@ -50,6 +50,21 @@ public final class TraktClient {
         }
     }
 
+    /** One season together with the poster URL Trakt provides for it. */
+    public static final class SeasonPoster {
+        public final int number;
+        public final String title;
+        public final int episodeCount;
+        public final String posterUrl;
+
+        SeasonPoster(int number, String title, int episodeCount, String posterUrl) {
+            this.number = number;
+            this.title = title == null ? "" : title;
+            this.episodeCount = episodeCount;
+            this.posterUrl = posterUrl == null ? "" : posterUrl;
+        }
+    }
+
     private final Prefs prefs;
 
     public TraktClient(Prefs prefs) {
@@ -743,6 +758,67 @@ public final class TraktClient {
         } catch (Exception e) {
             throw new TraktApi.ApiException(response.code, "parse_error", I18n.s(R.string.parse_error));
         }
+    }
+
+    /**
+     * Reads every season of a show from Trakt and keeps the ones that ship a poster.
+     * The seasons endpoint is public, so it works with only the API key (including demo mode).
+     */
+    public List<SeasonPoster> fetchShowSeasons(MediaItem show) throws TraktApi.ApiException {
+        if (show == null) {
+            throw new TraktApi.ApiException(400, "bad_request", I18n.s(R.string.missing_trakt_id));
+        }
+        // Prefer the canonical Trakt slug: it is reliable for both real data and the demo
+        // library's sample shows (whose numeric IDs are placeholders).
+        String slug = show.slug == null ? "" : show.slug.trim();
+        String key;
+        if (!slug.isEmpty() && !slug.startsWith("demo-")) {
+            key = urlEncode(slug);
+        } else {
+            key = show.traktId > 0 ? String.valueOf(show.traktId) : "";
+        }
+        if (key.isEmpty()) {
+            throw new TraktApi.ApiException(400, "bad_request", I18n.s(R.string.missing_trakt_id));
+        }
+        String clientId = prefs.getClientId();
+        if (clientId == null || clientId.trim().isEmpty()) {
+            clientId = BUILT_IN_CLIENT_ID;
+        }
+        TraktApi.Response response = TraktApi.get(
+                TraktApi.API_BASE + "/shows/" + key + "/seasons?extended=full",
+                apiHeaders(clientId, ""));
+        if (response.code < 200 || response.code >= 300) {
+            throw errorFrom(response);
+        }
+        List<SeasonPoster> seasons = new ArrayList<>();
+        try {
+            JSONArray array = new JSONArray(response.body);
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject season = array.optJSONObject(i);
+                if (season == null) {
+                    continue;
+                }
+                int number = season.optInt("number", -1);
+                if (number < 0) {
+                    continue;
+                }
+                String poster = extractPoster(season.optJSONObject("images"));
+                if (poster.isEmpty()) {
+                    continue;
+                }
+                seasons.add(new SeasonPoster(number, MediaItem.str(season, "title"),
+                        season.optInt("episode_count", 0), poster));
+            }
+        } catch (Exception e) {
+            throw new TraktApi.ApiException(response.code, "parse_error", I18n.s(R.string.parse_error));
+        }
+        Collections.sort(seasons, new Comparator<SeasonPoster>() {
+            @Override
+            public int compare(SeasonPoster a, SeasonPoster b) {
+                return Integer.compare(a.number, b.number);
+            }
+        });
+        return seasons;
     }
 
     /** Merges a full movie/show detail payload into an existing item. */

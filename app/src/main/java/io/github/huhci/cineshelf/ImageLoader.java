@@ -19,7 +19,11 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -36,6 +40,29 @@ public final class ImageLoader {
 
     private static final int MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024;
     private static final int MAX_DECODE_WIDTH = 1280;
+
+    private static final int KIND_POSTER = 0;
+    private static final int KIND_IMAGE = 1;
+    private static final int KIND_SMART = 2;
+    private static final int KIND_BLURRED = 3;
+
+    /** One view waiting for a bitmap; coalesced by URL in {@link #inFlight}. */
+    private static final class Pending {
+        final android.view.View view;
+        final int kind;
+        final float cropAspect;
+        final String focalKey;
+
+        Pending(android.view.View view, int kind, float cropAspect, String focalKey) {
+            this.view = view;
+            this.kind = kind;
+            this.cropAspect = cropAspect;
+            this.focalKey = focalKey;
+        }
+    }
+
+    private final Object inFlightLock = new Object();
+    private final Map<String, List<Pending>> inFlight = new HashMap<>();
 
     private final Context app;
     private final LruCache<String, Bitmap> memory;
@@ -88,7 +115,25 @@ public final class ImageLoader {
             view.setPosterBitmap(cached);
             return;
         }
+        enqueueFetch(url, new Pending(view, KIND_POSTER, 0f, null));
+    }
 
+    /**
+     * Fetches a URL once even when several views ask for it at the same time (poster wall,
+     * picker thumbnails and hero backdrops often share URLs). Later callers join the pending
+     * list instead of queueing duplicate downloads/decodes.
+     */
+    private void enqueueFetch(final String url, final Pending first) {
+        synchronized (inFlightLock) {
+            List<Pending> pending = inFlight.get(url);
+            if (pending != null) {
+                pending.add(first);
+                return;
+            }
+            List<Pending> created = new ArrayList<>();
+            created.add(first);
+            inFlight.put(url, created);
+        }
         pool.execute(new Runnable() {
             @Override
             public void run() {
@@ -110,23 +155,66 @@ public final class ImageLoader {
                 } catch (Throwable ignored) {
                     bmp = null;
                 }
-
                 final Bitmap result = bmp;
-                if (result == null) {
-                    return;
+                Pending smart = null;
+                synchronized (inFlightLock) {
+                    List<Pending> current = inFlight.get(url);
+                    if (current != null) {
+                        for (Pending p : current) {
+                            if (p.kind == KIND_SMART) {
+                                smart = p;
+                                break;
+                            }
+                        }
+                    }
                 }
+                final Pending smartPending = smart;
+                final float[] focus = (result != null && smartPending != null)
+                        ? SmartCrop.findFocus(result, smartPending.cropAspect) : null;
                 main.post(new Runnable() {
                     @Override
                     public void run() {
+                        List<Pending> pendings;
+                        synchronized (inFlightLock) {
+                            List<Pending> removed = inFlight.remove(url);
+                            pendings = removed == null ? new ArrayList<Pending>() : removed;
+                        }
+                        if (result == null) {
+                            return;
+                        }
                         memory.put(url, result);
-                        Object tag = view.getTag(R.id.tag_image_url);
-                        if (url.equals(tag)) {
-                            view.setPosterBitmap(result);
+                        if (smartPending != null) {
+                            focalPoints.put(smartPending.focalKey, focus);
+                        }
+                        for (Pending p : pendings) {
+                            deliver(p, url, result, focus);
                         }
                     }
                 });
             }
         });
+    }
+
+    private void deliver(Pending pending, String url, Bitmap bitmap, float[] focus) {
+        try {
+            if (bitmap == null || bitmap.isRecycled()) return;
+            if (!url.equals(pending.view.getTag(R.id.tag_image_url))) return;
+            switch (pending.kind) {
+                case KIND_POSTER:
+                    ((PosterImageView) pending.view).setPosterBitmap(bitmap);
+                    break;
+                case KIND_SMART:
+                    ((SmartCropImageView) pending.view).setHeroBitmap(bitmap, focus);
+                    break;
+                case KIND_BLURRED:
+                    applyBlurred((android.widget.ImageView) pending.view, bitmap);
+                    break;
+                default:
+                    ((android.widget.ImageView) pending.view).setImageBitmap(bitmap);
+                    break;
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Loads a cached or remote image into a regular ImageView (avatars and card backdrops). */
@@ -148,35 +236,7 @@ public final class ImageLoader {
             }
             return;
         }
-        pool.execute(new Runnable() {
-            @Override public void run() {
-                Bitmap bitmap = null;
-                try {
-                    File file = diskFile(url);
-                    if (file.exists() && file.length() > 0) bitmap = decodeBytes(readFile(file));
-                    if (bitmap == null) {
-                        byte[] data = download(url);
-                        if (data != null) {
-                            bitmap = decodeBytes(data);
-                            if (bitmap != null) writeAtomic(file, data);
-                        }
-                    }
-                } catch (Throwable ignored) { bitmap = null; }
-                final Bitmap result = bitmap;
-                if (result == null) return;
-                final float[] focus = smartCrop ? SmartCrop.findFocus(result, cropAspect) : null;
-                main.post(new Runnable() {
-                    @Override public void run() {
-                        memory.put(url, result);
-                        if (smartCrop) focalPoints.put(focalKey, focus);
-                        if (url.equals(view.getTag(R.id.tag_image_url))) {
-                            if (smartCrop) ((SmartCropImageView) view).setHeroBitmap(result, focus);
-                            else view.setImageBitmap(result);
-                        }
-                    }
-                });
-            }
-        });
+        enqueueFetch(url, new Pending(view, smartCrop ? KIND_SMART : KIND_IMAGE, cropAspect, focalKey));
     }
 
     /** Loads an image copied into the app's private files directory. */
@@ -205,19 +265,23 @@ public final class ImageLoader {
 
         pool.execute(new Runnable() {
             @Override public void run() {
-                final Bitmap result = decodeFile(file);
-                if (result == null) return;
-                final float[] focus = smartCrop ? SmartCrop.findFocus(result, cropAspect) : null;
-                main.post(new Runnable() {
-                    @Override public void run() {
-                        memory.put(sourceKey, result);
-                        if (smartCrop) focalPoints.put(focalKey, focus);
-                        if (sourceKey.equals(view.getTag(R.id.tag_image_url))) {
-                            if (smartCrop) ((SmartCropImageView) view).setHeroBitmap(result, focus);
-                            else view.setImageBitmap(result);
+                try {
+                    final Bitmap result = decodeFile(file);
+                    if (result == null) return;
+                    final float[] focus = smartCrop ? SmartCrop.findFocus(result, cropAspect) : null;
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            try {
+                                memory.put(sourceKey, result);
+                                if (smartCrop) focalPoints.put(focalKey, focus);
+                                if (sourceKey.equals(view.getTag(R.id.tag_image_url))) {
+                                    if (smartCrop) ((SmartCropImageView) view).setHeroBitmap(result, focus);
+                                    else view.setImageBitmap(result);
+                                }
+                            } catch (Throwable ignored) { }
                         }
-                    }
-                });
+                    });
+                } catch (Throwable ignored) { }
             }
         });
     }
@@ -244,11 +308,7 @@ public final class ImageLoader {
         int width = view.getWidth() - view.getPaddingLeft() - view.getPaddingRight();
         int height = view.getHeight() - view.getPaddingTop() - view.getPaddingBottom();
         if (width > 0 && height > 0) return width / (float) height;
-
-        int availableWidth = app.getResources().getDisplayMetrics().widthPixels - Ui.dp(app, 32);
-        if (view.getId() == R.id.accountBackdrop) return availableWidth / (float) Ui.dp(app, 136);
-        if (view.getId() == R.id.statsBackdrop) return availableWidth / (float) Ui.dp(app, 136);
-        return 1.75f;
+        return HeroFrameLayout.ASPECT;
     }
 
     private static String focalKey(String url, float aspect) {
@@ -266,36 +326,7 @@ public final class ImageLoader {
             applyBlurred(view, cached);
             return;
         }
-        pool.execute(new Runnable() {
-            @Override
-            public void run() {
-                Bitmap bmp = null;
-                try {
-                    File file = diskFile(url);
-                    if (file.exists() && file.length() > 0) {
-                        bmp = decodeBytes(readFile(file));
-                    }
-                    if (bmp == null) {
-                        byte[] data = download(url);
-                        if (data != null) {
-                            bmp = decodeBytes(data);
-                            if (bmp != null) writeAtomic(file, data);
-                        }
-                    }
-                } catch (Throwable ignored) {
-                    bmp = null;
-                }
-                final Bitmap result = bmp;
-                if (result == null) return;
-                main.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        memory.put(url, result);
-                        if (url.equals(view.getTag(R.id.tag_image_url))) applyBlurred(view, result);
-                    }
-                });
-            }
-        });
+        enqueueFetch(url, new Pending(view, KIND_BLURRED, 0f, null));
     }
 
     private static void applyBlurred(android.widget.ImageView view, Bitmap bitmap) {
@@ -378,8 +409,8 @@ public final class ImageLoader {
         try {
             URL u = new URL(url);
             conn = (HttpURLConnection) u.openConnection();
-            conn.setConnectTimeout(15000);
-            conn.setReadTimeout(25000);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(12000);
             conn.setInstanceFollowRedirects(true);
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) CineShelf/2.0 (TraktPosterLibrary)");
             conn.setRequestProperty("Accept", "image/webp,image/jpeg,image/png,image/*;q=0.8,*/*;q=0.5");

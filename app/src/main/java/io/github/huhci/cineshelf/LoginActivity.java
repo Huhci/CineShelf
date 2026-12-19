@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Paint;
-import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -13,7 +12,6 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.ProgressBar;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -33,7 +31,7 @@ public class LoginActivity extends BaseActivity {
     private TraktClient client;
     private Palette palette;
 
-    private ScrollView loginRoot;
+    private View loginRoot;
     private TextView expiredBanner;
     private TextView btnTraktLogin;
     private TextView traktError;
@@ -141,8 +139,14 @@ public class LoginActivity extends BaseActivity {
     }
 
     private void applyPalette() {
-        loginRoot.setBackground(Skin.screenBg(palette, this));
-        findViewById(R.id.logoBox).setBackground(Skin.logo(palette, 16f, this));
+        loginRoot.setBackgroundColor(getColor(R.color.login_bg));
+        if (devicePanel != null) {
+            devicePanel.setBackground(Skin.card(palette, this));
+        }
+        View posterCollage = findViewById(R.id.posterCollage);
+        if (posterCollage != null) {
+            posterCollage.invalidate();
+        }
         btnTraktLogin.setBackground(Skin.primaryButton(palette, this));
         btnTraktLogin.setTextColor(palette.accentOn);
         btnOpenAuth.setBackground(Skin.primaryButton(palette, this));
@@ -159,10 +163,6 @@ public class LoginActivity extends BaseActivity {
         traktError.setTextColor(palette.error);
         expiredBanner.setTextColor(palette.error);
         pollProgress.setIndeterminateTintList(ColorStateList.valueOf(palette.accent));
-        View logoIcon = findViewById(R.id.logoIcon);
-        if (logoIcon instanceof android.widget.ImageView) {
-            ((android.widget.ImageView) logoIcon).setColorFilter(0xFFFFFFFF);
-        }
     }
 
     private void setupListeners() {
@@ -300,12 +300,12 @@ public class LoginActivity extends BaseActivity {
         }
         activeClientId = clientId;
         activeRedirectUri = TraktClient.DEFAULT_REDIRECT_URI;
-        activeVerificationUrl = code.verificationUrl;
+        activeVerificationUrl = buildVerificationUrl(code);
         device = code;
         deviceDeadlineMs = SystemClock.elapsedRealtime() + Math.max(30, code.expiresIn) * 1000L;
         pollInFlight = false;
 
-        String shownUrl = code.verificationUrl;
+        String shownUrl = activeVerificationUrl;
         if (shownUrl.startsWith("https://")) {
             shownUrl = shownUrl.substring("https://".length());
         } else if (shownUrl.startsWith("http://")) {
@@ -319,24 +319,25 @@ public class LoginActivity extends BaseActivity {
         btnCancelAuth.setEnabled(true);
         devicePanel.setVisibility(View.VISIBLE);
 
-        devicePanel.post(new Runnable() {
-            @Override
-            public void run() {
-                if (device == null) {
-                    return;
-                }
-                Rect r = new Rect();
-                devicePanel.getDrawingRect(r);
-                loginRoot.offsetDescendantRectToMyCoords(devicePanel, r);
-                loginRoot.smoothScrollTo(0, Math.max(0, r.top - Ui.dp(LoginActivity.this, 12)));
-            }
-        });
-
         handler.postDelayed(countdownRunnable, 1000L);
         schedulePoll(gen, Math.max(1, code.interval) * 1000L);
 
-        // Open the verification page right away; the code stays visible for manual entry.
+        // Open the deep link right away. Trakt uses the code in the path to pre-fill activation.
         openUrl(activeVerificationUrl);
+    }
+
+    private String buildVerificationUrl(DeviceCode code) {
+        String base = code == null ? "" : code.verificationUrl;
+        if (base == null || base.trim().isEmpty()) {
+            base = "https://auth.trakt.tv/activate";
+        }
+        base = base.trim();
+        while (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        String value = code == null ? "" : code.userCode;
+        value = value == null ? "" : value.trim();
+        return value.isEmpty() ? base : base + "/" + Uri.encode(value);
     }
 
     private void schedulePoll(final int gen, long delayMs) {

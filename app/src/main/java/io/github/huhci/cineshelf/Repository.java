@@ -28,7 +28,12 @@ public final class Repository {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newCachedThreadPool(namedFactory("trakt-io"));
     private final ExecutorService detailExecutor = Executors.newSingleThreadExecutor(namedFactory("trakt-detail"));
+    // Translations run on their own small pool so a wall of poster cells cannot starve
+    // detail fetches (and vice versa) behind one single thread.
+    private final ExecutorService translationExecutor = Executors.newFixedThreadPool(3, namedFactory("trakt-translation"));
     private final Map<String, List<DetailsCallback>> detailWaiters = new HashMap<>();
+    private final Map<String, List<Object[]>> translationWaiters = new HashMap<>();
+    private final Map<String, List<TraktClient.SeasonPoster>> seasonCache = new HashMap<>();
     private final AtomicInteger sessionGeneration = new AtomicInteger(0);
     private final Object cacheLock = new Object();
     private volatile LibraryData lastLibraryData;
@@ -59,6 +64,10 @@ public final class Repository {
 
     public interface DetailsCallback {
         void onDetails(MediaItem item, boolean changed);
+    }
+
+    public interface SeasonsCallback {
+        void onLoaded(List<TraktClient.SeasonPoster> seasons, Exception error);
     }
 
     public interface TrendingCallback {
@@ -395,45 +404,111 @@ public final class Repository {
         }
     }
 
-    /** Resolves a Trakt translation for the active UI language; original text remains fallback. */
+    /** Resolves a Trakt translation for the active UI language; original text remains fallback.
+     *  Concurrent requests for the same title (library copy, favorite copy, picker copy, ...)
+     *  are coalesced into one network call, and failures are throttled so scrolling a wall of
+     *  cells cannot retry the same failing request on every bind. */
     public void ensureTranslation(final MediaItem item, final DetailsCallback callback) {
-        String language = I18n.traktLanguage();
-        if (item == null || (item.translationLoaded && language.equals(item.translationLanguage))
-                || item.translationRequested || prefs.isDemo()) return;
+        final String language = I18n.traktLanguage();
+        if (item == null || prefs.isDemo()) return;
+        if (item.translationLoaded && language.equals(item.translationLanguage)) return;
+        long failedAt = item.translationLastFailedAt;
+        if (failedAt > 0 && System.currentTimeMillis() - failedAt < 5L * 60L * 1000L) return;
+
+        final String key = detailKey(item);
+        final boolean leader;
+        synchronized (translationWaiters) {
+            List<Object[]> waiters = translationWaiters.get(key);
+            if (waiters != null) {
+                waiters.add(new Object[]{item, callback});
+                leader = false;
+            } else {
+                if (item.translationRequested) {
+                    // Marked by a caller that bypassed the waiter map; join as a waiter anyway.
+                    waiters = new ArrayList<>();
+                    waiters.add(new Object[]{item, callback});
+                    translationWaiters.put(key, waiters);
+                    leader = false;
+                } else {
+                    waiters = new ArrayList<>();
+                    waiters.add(new Object[]{item, callback});
+                    translationWaiters.put(key, waiters);
+                    leader = true;
+                }
+            }
+        }
+        if (!leader) return;
         item.translationRequested = true;
-        detailExecutor.execute(new Runnable() {
+        translationExecutor.execute(new Runnable() {
             @Override public void run() {
                 boolean changed = false;
+                boolean failed = false;
+                String translatedTitle = "";
+                String translatedOverview = "";
+                String cachedPoster = "";
                 try {
                     JSONObject cached = Caches.readDetail(app, item);
                     if (cached != null && cached.optBoolean("translationLoaded", false)
                             && language.equals(cached.optString("language", ""))) {
-                        item.applyDetailCacheJson(cached);
-                        changed = true;
+                        translatedTitle = MediaItem.str(cached, "title");
+                        translatedOverview = MediaItem.str(cached, "overview");
+                        cachedPoster = MediaItem.str(cached, "posterPath");
+                        changed = !translatedTitle.isEmpty() || !translatedOverview.isEmpty();
                     } else {
                         JSONObject translation = client.fetchMediaTranslation(item);
                         if (translation != null) {
-                            String title = MediaItem.str(translation, "title");
-                            String overview = MediaItem.str(translation, "overview");
-                            if (!title.isEmpty()) item.title = title;
-                            if (!overview.isEmpty()) item.overview = overview;
+                            translatedTitle = MediaItem.str(translation, "title");
+                            translatedOverview = MediaItem.str(translation, "overview");
+                            changed = translation != null;
                         }
+                        if (!translatedTitle.isEmpty()) item.title = translatedTitle;
+                        if (!translatedOverview.isEmpty()) item.overview = translatedOverview;
                         item.translationLanguage = language;
                         item.translationLoaded = true;
-                        Caches.writeDetail(app, item, item.toDetailCacheJson());
-                        changed = translation != null;
+                        try {
+                            Caches.writeDetail(app, item, item.toDetailCacheJson());
+                        } catch (Throwable ignored) { }
                     }
-                } catch (Exception ignored) {
-                    // Translation is optional; keep the original Trakt text and allow a later retry.
-                } finally {
-                    item.translationRequested = false;
+                } catch (Throwable ignored) {
+                    // Translation is optional; keep the original Trakt text and throttle retries.
+                    failed = true;
                 }
+
+                final List<Object[]> waiters;
+                synchronized (translationWaiters) {
+                    List<Object[]> removed = translationWaiters.remove(key);
+                    waiters = removed == null ? new ArrayList<Object[]>() : new ArrayList<>(removed);
+                }
+                long now = System.currentTimeMillis();
                 final boolean didChange = changed;
-                main.post(new Runnable() {
-                    @Override public void run() {
-                        if (callback != null) callback.onDetails(item, didChange);
+                final boolean didFail = failed;
+                final String applyTitle = translatedTitle;
+                final String applyOverview = translatedOverview;
+                final String applyPoster = cachedPoster;
+                for (Object[] waiter : waiters) {
+                    final MediaItem target = (MediaItem) waiter[0];
+                    final DetailsCallback waiterCallback = (DetailsCallback) waiter[1];
+                    target.translationRequested = false;
+                    if (didFail) {
+                        target.translationLastFailedAt = now;
+                    } else {
+                        if (!applyTitle.isEmpty()) target.title = applyTitle;
+                        if (!applyOverview.isEmpty()) target.overview = applyOverview;
+                        if (!applyPoster.isEmpty()) target.posterPath = applyPoster;
+                        target.translationLanguage = language;
+                        target.translationLoaded = true;
+                        target.translationLastFailedAt = 0L;
                     }
-                });
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            if (waiterCallback != null) {
+                                try {
+                                    waiterCallback.onDetails(target, didChange && !didFail);
+                                } catch (Throwable ignored) { }
+                            }
+                        }
+                    });
+                }
             }
         });
     }
@@ -518,7 +593,7 @@ public final class Repository {
                         }
                     }
                     item.detailFailed = false;
-                } catch (Exception e) {
+                } catch (Throwable e) {
                     item.detailFailed = true;
                 } finally {
                     item.detailRequested = false;
@@ -545,6 +620,54 @@ public final class Repository {
     }
 
     /**
+     * Fetches the season posters for a show once and caches them in memory afterwards.
+     * The callback is always delivered on the main thread.
+     */
+    public void fetchShowSeasons(final MediaItem show, final SeasonsCallback cb) {
+        if (show == null || cb == null) {
+            return;
+        }
+        final String key = (show.traktId > 0 ? "id:" + show.traktId : "slug:" + show.slug);
+        synchronized (seasonCache) {
+            List<TraktClient.SeasonPoster> cached = seasonCache.get(key);
+            if (cached != null) {
+                final List<TraktClient.SeasonPoster> copy = new ArrayList<>(cached);
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        cb.onLoaded(copy, null);
+                    }
+                });
+                return;
+            }
+        }
+        io.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final List<TraktClient.SeasonPoster> seasons = client.fetchShowSeasons(show);
+                    synchronized (seasonCache) {
+                        seasonCache.put(key, new ArrayList<>(seasons));
+                    }
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            cb.onLoaded(seasons, null);
+                        }
+                    });
+                } catch (final Exception e) {
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            cb.onLoaded(null, e);
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    /**
      * Clears the local session immediately, wipes caches in the background, reports completion,
      * and then revokes the token with Trakt (best effort; never blocks the UI flow).
      */
@@ -558,6 +681,12 @@ public final class Repository {
         prefs.clearSession();
         synchronized (detailWaiters) {
             detailWaiters.clear();
+        }
+        synchronized (seasonCache) {
+            seasonCache.clear();
+        }
+        synchronized (translationWaiters) {
+            translationWaiters.clear();
         }
         ImageLoader.get(app).clearMemory();
         Thread t = new Thread(new Runnable() {
@@ -591,6 +720,12 @@ public final class Repository {
         prefs.clearSession();
         synchronized (detailWaiters) {
             detailWaiters.clear();
+        }
+        synchronized (seasonCache) {
+            seasonCache.clear();
+        }
+        synchronized (translationWaiters) {
+            translationWaiters.clear();
         }
         ImageLoader.get(app).clearMemory();
         Thread t = new Thread(new Runnable() {

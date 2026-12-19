@@ -26,6 +26,7 @@ public class MediaItem {
     public volatile boolean translationLoaded;
     public volatile boolean translationRequested;
     public volatile String translationLanguage = "";
+    public transient volatile long translationLastFailedAt;
     public int year;
     public int runtime;
     public int plays;

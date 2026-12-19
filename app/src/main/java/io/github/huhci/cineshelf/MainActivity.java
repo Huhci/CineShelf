@@ -11,7 +11,9 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -24,6 +26,7 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import android.widget.AbsListView;
 import android.widget.CompoundButton;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.ImageView;
@@ -124,8 +127,7 @@ public class MainActivity extends BaseActivity {
     private GridView grid;
     private PosterAdapter adapter;
     private View emptyView;
-    private View emptyIconBox;
-    private ImageView emptyIcon;
+    private ProgressBar emptyProgress;
     private TextView emptyTitle;
     private TextView emptyHint;
     private TextView btnEmptyRetry;
@@ -154,6 +156,8 @@ public class MainActivity extends BaseActivity {
     private ImageView libraryAvatarImage;
     private ImageView settingsAvatarImage;
     private SmartCropImageView accountBackdrop;
+    private View accountBackdropScrim;
+    private TextView syncChevron;
     private MediaItem heroItem;
     private TextView heroChoiceSummary;
     private TextView btnHeroChoose;
@@ -161,6 +165,9 @@ public class MainActivity extends BaseActivity {
     private boolean trendingLoading;
     private final List<Runnable> pendingListImages = new ArrayList<>();
     private final List<View> pendingListImageViews = new ArrayList<>();
+    private final List<Runnable> heroPickerPendingImages = new ArrayList<>();
+    private final List<View> heroPickerPendingViews = new ArrayList<>();
+    private ScrollView heroPickerScrollView;
 
     // ------------------------------------------------------------------ settings
     private ScrollView settingsScroll;
@@ -318,6 +325,8 @@ public class MainActivity extends BaseActivity {
         libraryAvatarImage = findViewById(R.id.libraryAvatarImage);
         settingsAvatarImage = findViewById(R.id.settingsAvatarImage);
         accountBackdrop = findViewById(R.id.accountBackdrop);
+        accountBackdropScrim = findViewById(R.id.accountBackdropScrim);
+        syncChevron = findViewById(R.id.syncChevron);
         heroChoiceSummary = findViewById(R.id.heroChoiceSummary);
         btnHeroChoose = findViewById(R.id.btnHeroChoose);
         btnHeroUpload = findViewById(R.id.btnHeroUpload);
@@ -337,8 +346,7 @@ public class MainActivity extends BaseActivity {
         statusText = findViewById(R.id.statusText);
         grid = findViewById(R.id.grid);
         emptyView = findViewById(R.id.emptyView);
-        emptyIconBox = findViewById(R.id.emptyIconBox);
-        emptyIcon = findViewById(R.id.emptyIcon);
+        emptyProgress = findViewById(R.id.emptyProgress);
         emptyTitle = findViewById(R.id.emptyTitle);
         emptyHint = findViewById(R.id.emptyHint);
         btnEmptyRetry = findViewById(R.id.btnEmptyRetry);
@@ -405,8 +413,7 @@ public class MainActivity extends BaseActivity {
 
         btnEmptyRetry.setBackground(Skin.primaryButton(palette, this));
         btnEmptyRetry.setTextColor(palette.accentOn);
-        emptyIconBox.setBackground(Skin.softBadge(palette, this));
-        emptyIcon.setColorFilter(accentTextColor());
+        emptyProgress.setIndeterminateTintList(ColorStateList.valueOf(palette.accent));
         statusText.setTextColor(palette.textSecondary);
 
         listsStatusRow.setBackground(Skin.card(palette, this));
@@ -416,13 +423,31 @@ public class MainActivity extends BaseActivity {
         trendBar.setBackground(Skin.pill(palette.gold, 2f, this));
 
         accountCard.setBackground(Skin.card(palette, this));
+        // The account hero shares the library card's theme-aware scrim, so it follows
+        // light/dark mode instead of staying permanently dark.
+        if (accountBackdropScrim != null) {
+            accountBackdropScrim.setBackgroundColor(getColor(R.color.stats_overlay));
+        }
         appearanceCard.setBackground(Skin.card(palette, this));
         aboutCard.setBackground(Skin.card(palette, this));
         settingsAvatar.setBackground(Skin.avatar(palette, this));
         settingsAvatar.setTextColor(accentTextColor());
         settingsPlanBadge.setBackground(Skin.softBadge(palette, this));
-        settingsPlanBadge.setTextColor(Color.WHITE);
-        btnSyncNow.setTextColor(Color.WHITE);
+        if (palette.dark) {
+            settingsUsername.setTextColor(Color.WHITE);
+            settingsAccountMeta.setTextColor(0xE6FFFFFF);
+            settingsPlanBadge.setTextColor(Color.WHITE);
+            btnSyncNow.setTextColor(Color.WHITE);
+            syncTime.setTextColor(0xE6FFFFFF);
+            if (syncChevron != null) syncChevron.setTextColor(0xCCFFFFFF);
+        } else {
+            settingsUsername.setTextColor(palette.textPrimary);
+            settingsAccountMeta.setTextColor(palette.textSecondary);
+            settingsPlanBadge.setTextColor(accentTextColor());
+            btnSyncNow.setTextColor(palette.textPrimary);
+            syncTime.setTextColor(palette.textSecondary);
+            if (syncChevron != null) syncChevron.setTextColor(palette.textMuted);
+        }
         btnLogout.setBackground(Skin.ghostButton(palette, this));
         btnLogout.setTextColor(palette.error);
         syncActionRow.setBackgroundColor(Color.TRANSPARENT);
@@ -651,7 +676,7 @@ public class MainActivity extends BaseActivity {
         updateStats();
         updateChips();
         updateSortLabel();
-        showLibraryEmpty(I18n.s(R.string.opening_library), I18n.s(R.string.reading_history), false, false);
+        showLibraryEmpty(I18n.s(R.string.opening_library), I18n.s(R.string.reading_history), false, false, true);
     }
 
     private void setFilter(int newFilter) {
@@ -760,10 +785,10 @@ public class MainActivity extends BaseActivity {
             boolean noLibrary = library.movies.isEmpty() && library.shows.isEmpty();
             if (noLibrary) {
                 showLibraryEmpty(I18n.s(R.string.empty_library_title),
-                        I18n.s(R.string.empty_library_hint), true, false);
+                        I18n.s(R.string.empty_library_hint), true, false, false);
             } else {
                 showLibraryEmpty(I18n.s(R.string.empty_filter_title),
-                        I18n.s(R.string.empty_filter_hint), false, false);
+                        I18n.s(R.string.empty_filter_hint), false, false, false);
             }
         } else {
             emptyView.setVisibility(View.GONE);
@@ -822,8 +847,9 @@ public class MainActivity extends BaseActivity {
         return m.title == null ? "" : m.title;
     }
 
-    private void showLibraryEmpty(String title, String hint, boolean retry, boolean error) {
+    private void showLibraryEmpty(String title, String hint, boolean retry, boolean error, boolean loading) {
         emptyView.setVisibility(View.VISIBLE);
+        emptyProgress.setVisibility(loading ? View.VISIBLE : View.GONE);
         emptyTitle.setText(title);
         emptyHint.setText(hint);
         emptyHint.setTextColor(error ? palette.error : palette.textSecondary);
@@ -872,7 +898,7 @@ public class MainActivity extends BaseActivity {
         }
         if (library == null) {
             showLibraryEmpty(I18n.s(R.string.syncing_history),
-                    prefs.isDemo() ? I18n.s(R.string.preparing_demo) : I18n.s(R.string.first_sync), false, false);
+                    prefs.isDemo() ? I18n.s(R.string.preparing_demo) : I18n.s(R.string.first_sync), false, false, true);
         }
         showLibStatus(true, manual ? I18n.s(R.string.syncing) : I18n.s(R.string.syncing_history));
         if (currentTab == TAB_SETTINGS) {
@@ -888,6 +914,9 @@ public class MainActivity extends BaseActivity {
                 if (statusRow.getVisibility() == View.VISIBLE && syncProgress.getVisibility() == View.VISIBLE) {
                     statusText.setTextColor(palette.textSecondary);
                     statusText.setText(message);
+                }
+                if (library == null && emptyView.getVisibility() == View.VISIBLE) {
+                    emptyHint.setText(message);
                 }
             }
         }, new Repository.LibraryCallback() {
@@ -935,7 +964,7 @@ public class MainActivity extends BaseActivity {
                     showLibError(msg);
                 } else {
                     hideLibStatus();
-                    showLibraryEmpty(I18n.s(R.string.sync_failed), I18n.s(R.string.sync_retry_hint, msg), true, true);
+                    showLibraryEmpty(I18n.s(R.string.sync_failed), I18n.s(R.string.sync_retry_hint, msg), true, true, false);
                 }
                 if (currentTab == TAB_SETTINGS) {
                     renderSettings();
@@ -1093,25 +1122,43 @@ public class MainActivity extends BaseActivity {
         } else if (heroItem == null || !selection.equals(heroKey(heroItem))) {
             heroItem = findHero(selection);
         }
-        if (heroItem == null || heroItem.isShow()) {
+        if (heroItem == null) {
             heroChoiceSummary.setText(I18n.s(R.string.hero_hint));
             clearStatsBackground();
             return;
         }
         final MediaItem chosen = heroItem;
-        String url = chosen.getPosterUrl();
-        if (url == null || url.isEmpty()) {
-            if (!chosen.detailLoaded && !chosen.detailFailed) {
-                repository.ensureDetails(chosen, new Repository.DetailsCallback() {
-                    @Override
-                    public void onDetails(MediaItem updated, boolean changed) {
-                        if (isAlive() && changed) updateStatsBackground();
-                    }
-                });
+        String url;
+        String summary;
+        if (chosen.isShow()) {
+            int seasonNumber = prefs.getHeroSeasonNumber();
+            url = prefs.getHeroPosterUrl();
+            if (url == null || url.isEmpty()) {
+                url = chosen.getPosterUrl();
+                if ((url == null || url.isEmpty()) && !chosen.detailLoaded && !chosen.detailFailed) {
+                    requestHeroDetails(chosen);
+                    url = chosen.getPosterUrl();
+                }
             }
+            if (seasonNumber >= 0) {
+                summary = I18n.s(R.string.hero_selected_season, chosen.title, seasonLabel(seasonNumber));
+            } else {
+                summary = I18n.s(R.string.hero_selected, chosen.title);
+            }
+        } else {
             url = chosen.getPosterUrl();
+            if (url == null || url.isEmpty()) {
+                if (!chosen.detailLoaded && !chosen.detailFailed) {
+                    requestHeroDetails(chosen);
+                }
+                url = chosen.getPosterUrl();
+                if (url == null || url.isEmpty()) {
+                    url = prefs.getHeroPosterUrl();
+                }
+            }
+            summary = I18n.s(R.string.hero_selected, chosen.title);
         }
-        heroChoiceSummary.setText(I18n.s(R.string.hero_selected, chosen.title));
+        heroChoiceSummary.setText(summary);
         if (url == null || url.isEmpty()) {
             clearStatsBackground();
             return;
@@ -1120,6 +1167,21 @@ public class MainActivity extends BaseActivity {
         statsBackdropUrl = url;
         imageLoader.loadImageInto(url, statsBackdrop);
         imageLoader.loadImageInto(url, accountBackdrop);
+    }
+
+    private void requestHeroDetails(final MediaItem item) {
+        repository.ensureDetails(item, new Repository.DetailsCallback() {
+            @Override
+            public void onDetails(MediaItem updated, boolean changed) {
+                if (isAlive()) {
+                    updateStatsBackground();
+                }
+            }
+        });
+    }
+
+    private String seasonLabel(int number) {
+        return number == 0 ? I18n.s(R.string.specials) : I18n.s(R.string.season_number, number);
     }
 
     private void clearStatsBackground() {
@@ -1140,33 +1202,39 @@ public class MainActivity extends BaseActivity {
             String saved = getPreferences(MODE_PRIVATE).getString("fixed_hero", "");
             if (!saved.isEmpty()) {
                 MediaItem item = MediaItem.fromJson(new org.json.JSONObject(saved));
-                if (!item.isShow() && key.equals(heroKey(item))) return item;
+                if (key.equals(heroKey(item))) return item;
             }
         } catch (Exception ignored) { }
         return null;
     }
 
+    private static boolean isPlaceholderDemoItem(MediaItem item) {
+        return item != null && item.slug != null && item.slug.startsWith("demo-");
+    }
+
     private List<MediaItem> heroCandidates() {
         java.util.LinkedHashMap<String, MediaItem> unique = new java.util.LinkedHashMap<>();
         if (lists != null) {
-            for (MediaItem item : lists.favorites) if (!item.isShow()) unique.put(heroKey(item), item);
-            for (MediaItem item : lists.watchlist) if (!item.isShow()) unique.put(heroKey(item), item);
-            for (MediaItem item : lists.trending) if (!item.isShow()) unique.put(heroKey(item), item);
+            for (MediaItem item : lists.favorites) if (!isPlaceholderDemoItem(item)) unique.put(heroKey(item), item);
+            for (MediaItem item : lists.watchlist) if (!isPlaceholderDemoItem(item)) unique.put(heroKey(item), item);
+            for (MediaItem item : lists.trending) if (!isPlaceholderDemoItem(item)) unique.put(heroKey(item), item);
         }
         if (library != null) {
             for (MediaItem item : library.allItems()) {
-                if (!item.isShow()) unique.put(heroKey(item), item);
+                if (!isPlaceholderDemoItem(item)) unique.put(heroKey(item), item);
             }
         }
         return new ArrayList<>(unique.values());
     }
 
-    private void setHero(MediaItem item, float focusX, float focusY) {
+    private void setHero(MediaItem item, int seasonNumber, String posterUrl, float focusX, float focusY) {
         heroItem = item;
         statsBackdropUrl = "";
         prefs.setHeroImagePath("");
         prefs.setHeroFocus(focusX, focusY);
         prefs.setHeroItemKey(heroKey(item));
+        prefs.setHeroSeasonNumber(item.isShow() ? seasonNumber : -1);
+        prefs.setHeroPosterUrl(posterUrl == null ? "" : posterUrl);
         getPreferences(MODE_PRIVATE).edit().putString("fixed_hero", item.toJson().toString()).apply();
         updateStatsBackground();
     }
@@ -1176,37 +1244,500 @@ public class MainActivity extends BaseActivity {
         statsBackdropUrl = "";
         prefs.setHeroFocus(focusX, focusY);
         prefs.setHeroItemKey("");
+        prefs.setHeroSeasonNumber(-1);
+        prefs.setHeroPosterUrl("");
         prefs.setHeroImagePath(path);
         updateStatsBackground();
     }
 
     private void chooseHero() {
-        final List<MediaItem> candidates = heroCandidates();
-        if (candidates.isEmpty()) {
-            Toast.makeText(this, I18n.s(R.string.hero_sync_first), Toast.LENGTH_SHORT).show();
+        final Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_hero_picker);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.setCancelable(true);
+
+        final View card = dialog.findViewById(R.id.heroPickerCard);
+        final TextView title = dialog.findViewById(R.id.heroPickerTitle);
+        final ImageView close = dialog.findViewById(R.id.heroPickerClose);
+        final ImageView searchIcon = dialog.findViewById(R.id.heroPickerSearchIcon);
+        final View searchBox = dialog.findViewById(R.id.heroPickerSearchBox);
+        final EditText search = dialog.findViewById(R.id.heroPickerSearch);
+        final ScrollView scroll = dialog.findViewById(R.id.heroPickerScroll);
+        final LinearLayout sections = dialog.findViewById(R.id.heroPickerSections);
+
+        card.setBackground(Skin.card(palette, this));
+        card.setElevation(Ui.dp(this, 10));
+        title.setTextColor(palette.textPrimary);
+        close.setBackground(Skin.ghostButton(palette, this));
+        close.setColorFilter(palette.textSecondary);
+        searchBox.setBackground(Skin.ghostButton(palette, this));
+        searchIcon.setColorFilter(palette.textMuted);
+        search.setTextColor(palette.textPrimary);
+        search.setHintTextColor(palette.textMuted);
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dialog.dismiss(); }
+        });
+
+        final int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        final int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        final int dialogWidth = Math.min(screenWidth - Ui.dp(this, 24), Ui.dp(this, 560));
+        final int contentWidth = dialogWidth - Ui.dp(this, 28) - Ui.dp(this, 32);
+        final int gap = Ui.dp(this, 10);
+        final int cellWidth = Math.max(Ui.dp(this, 74), (contentWidth - gap * 2) / 3);
+        final int posterHeight = cellWidth * 3 / 2;
+
+        heroPickerScrollView = scroll;
+        scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+            @Override
+            public void onScrollChange(View v, int scrollX, int scrollY, int oldScrollX, int oldScrollY) {
+                loadVisibleHeroPickerImages();
+            }
+        });
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override public void onDismiss(DialogInterface d) {
+                heroPickerPendingImages.clear();
+                heroPickerPendingViews.clear();
+                heroPickerScrollView = null;
+            }
+        });
+        renderHeroPicker(sections, dialog, cellWidth, posterHeight, gap, "");
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+
+            @Override public void afterTextChanged(Editable s) {
+                renderHeroPicker(sections, dialog, cellWidth, posterHeight, gap, s.toString());
+                scroll.scrollTo(0, 0);
+                scroll.post(new Runnable() {
+                    @Override public void run() { loadVisibleHeroPickerImages(); }
+                });
+            }
+        });
+
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.width = dialogWidth;
+            lp.height = Math.round(screenHeight * 0.82f);
+            lp.gravity = Gravity.CENTER;
+            lp.dimAmount = 0.58f;
+            w.setAttributes(lp);
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        dialog.show();
+        scroll.post(new Runnable() {
+            @Override public void run() { loadVisibleHeroPickerImages(); }
+        });
+    }
+
+    private void renderHeroPicker(final LinearLayout sections, final Dialog dialog,
+                                  final int cellWidth, final int posterHeight, final int gap,
+                                  final String rawQuery) {
+        heroPickerPendingImages.clear();
+        heroPickerPendingViews.clear();
+        sections.removeAllViews();
+        String query = rawQuery == null ? "" : rawQuery.trim().toLowerCase(I18n.locale());
+        if (query.isEmpty()) {
+            addHeroPickerSection(sections, dialog, I18n.s(R.string.favorites),
+                    pickerItems(lists == null ? null : lists.favorites), cellWidth, posterHeight, gap);
+            addHeroPickerSection(sections, dialog, I18n.s(R.string.watchlist),
+                    pickerItems(lists == null ? null : lists.watchlist), cellWidth, posterHeight, gap);
+            addHeroPickerSection(sections, dialog, I18n.s(R.string.watch_history),
+                    pickerItems(library == null ? null : library.allItems()), cellWidth, posterHeight, gap);
+            if (sections.getChildCount() == 0) {
+                addHeroPickerEmpty(sections, I18n.s(R.string.hero_sync_first));
+            }
             return;
         }
-        String[] labels = new String[candidates.size()];
-        for (int i = 0; i < candidates.size(); i++) {
-            MediaItem item = candidates.get(i);
-            labels[i] = I18n.s(R.string.movie_choice, item.title)
-                    + (item.year > 0 ? " (" + item.year + ")" : "");
+
+        java.util.LinkedHashMap<String, MediaItem> merged = new java.util.LinkedHashMap<>();
+        addPickerItems(merged, lists == null ? null : lists.favorites);
+        addPickerItems(merged, lists == null ? null : lists.watchlist);
+        addPickerItems(merged, library == null ? null : library.allItems());
+        List<MediaItem> results = new ArrayList<>();
+        for (MediaItem item : merged.values()) {
+            if (safeTitle(item).toLowerCase(I18n.locale()).contains(query)) {
+                results.add(item);
+            }
         }
-        new AlertDialog.Builder(this, dialogTheme())
-                .setTitle(I18n.s(R.string.choose_movie_title))
-                .setItems(labels, new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface dialog, int which) {
-                        MediaItem item = candidates.get(which);
-                        String url = item.getPosterUrl();
-                        if (url == null || url.isEmpty()) {
-                            Toast.makeText(MainActivity.this, I18n.s(R.string.poster_not_loaded), Toast.LENGTH_SHORT).show();
-                        } else {
-                            showHeroCropDialog(item, url, null);
+        sortPickerItems(results);
+        if (results.isEmpty()) {
+            addHeroPickerEmpty(sections, I18n.s(R.string.hero_picker_no_results));
+        } else {
+            addHeroPickerSection(sections, dialog, I18n.s(R.string.hero_picker_results),
+                    results, cellWidth, posterHeight, gap);
+        }
+    }
+
+    private void addPickerItems(java.util.LinkedHashMap<String, MediaItem> unique, List<MediaItem> source) {
+        if (source == null) return;
+        for (MediaItem item : source) {
+            if (item == null || isPlaceholderDemoItem(item)) continue;
+            unique.put(heroKey(item), item);
+        }
+    }
+
+    private List<MediaItem> pickerItems(List<MediaItem> source) {
+        java.util.LinkedHashMap<String, MediaItem> unique = new java.util.LinkedHashMap<>();
+        addPickerItems(unique, source);
+        List<MediaItem> items = new ArrayList<>(unique.values());
+        sortPickerItems(items);
+        return items;
+    }
+
+    private void sortPickerItems(List<MediaItem> items) {
+        final Collator collator = Collator.getInstance(I18n.locale());
+        Collections.sort(items, new Comparator<MediaItem>() {
+            @Override
+            public int compare(MediaItem a, MediaItem b) {
+                int c = collator.compare(safeTitle(a), safeTitle(b));
+                if (c != 0) return c;
+                return slugOf(a).compareToIgnoreCase(slugOf(b));
+            }
+        });
+    }
+
+    private static String slugOf(MediaItem item) {
+        return item.slug == null ? "" : item.slug;
+    }
+
+    private void addHeroPickerSection(LinearLayout sections, final Dialog dialog, String name,
+                                      List<MediaItem> items, int cellWidth, int posterHeight, int gap) {
+        if (items == null || items.isEmpty()) return;
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams headerLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        headerLp.topMargin = Ui.dp(this, 14);
+
+        View bar = new View(this);
+        bar.setBackground(Skin.pill(palette.accent, 2f, this));
+        header.addView(bar, new LinearLayout.LayoutParams(Ui.dp(this, 4), Ui.dp(this, 16)));
+
+        TextView label = new TextView(this);
+        label.setText(name + " · " + I18n.quantity(R.plurals.title_count, items.size()));
+        label.setTextColor(palette.textPrimary);
+        label.setTextSize(15f);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        label.setIncludeFontPadding(false);
+        LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        labelLp.leftMargin = Ui.dp(this, 8);
+        header.addView(label, labelLp);
+        sections.addView(header, headerLp);
+
+        int rowGap = Ui.dp(this, 14);
+        for (int i = 0; i < items.size(); i += 3) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setBaselineAligned(false);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowLp.topMargin = i == 0 ? Ui.dp(this, 10) : rowGap;
+            for (int c = 0; c < 3; c++) {
+                int index = i + c;
+                View cell;
+                if (index < items.size()) {
+                    cell = addHeroPickerCard(items.get(index), dialog, posterHeight);
+                } else {
+                    cell = new View(this);
+                }
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (c > 0) lp.leftMargin = gap;
+                row.addView(cell, lp);
+            }
+            sections.addView(row, rowLp);
+        }
+    }
+
+    private void addHeroPickerEmpty(LinearLayout sections, String message) {
+        TextView empty = new TextView(this);
+        empty.setText(message);
+        empty.setTextColor(palette.textSecondary);
+        empty.setTextSize(13.5f);
+        empty.setGravity(Gravity.CENTER);
+        empty.setPadding(Ui.dp(this, 12), Ui.dp(this, 48), Ui.dp(this, 12), Ui.dp(this, 48));
+        sections.addView(empty, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private View addHeroPickerCard(final MediaItem item, final Dialog dialog, int posterHeight) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setClickable(true);
+        card.setFocusable(true);
+
+        FrameLayout box = new FrameLayout(this);
+        card.addView(box, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, posterHeight));
+
+        final PosterImageView poster = new PosterImageView(this);
+        poster.setPlaceholder(item.title, item.isShow());
+        box.addView(poster, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        final TextView titleView = new TextView(this);
+        titleView.setText(item.title);
+        titleView.setTextColor(palette.textPrimary);
+        titleView.setTextSize(12.5f);
+        titleView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleLp.topMargin = Ui.dp(this, 6);
+        card.addView(titleView, titleLp);
+
+        if (item.year > 0) {
+            TextView year = new TextView(this);
+            year.setText(String.valueOf(item.year));
+            year.setTextColor(palette.textSecondary);
+            year.setTextSize(10.5f);
+            year.setSingleLine(true);
+            LinearLayout.LayoutParams yearLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            yearLp.topMargin = Ui.dp(this, 1);
+            card.addView(year, yearLp);
+        }
+
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                if (item.isShow()) {
+                    loadShowSeasons(item);
+                } else {
+                    openMovieHero(item);
+                }
+            }
+        });
+
+        // Poster/detail/translation work is deferred until the card scrolls near the
+        // viewport; building a long history section must not fire hundreds of requests.
+        heroPickerPendingViews.add(card);
+        heroPickerPendingImages.add(new Runnable() {
+            @Override public void run() {
+                String url = item.getPosterUrl();
+                if (url != null && !url.isEmpty()) {
+                    imageLoader.load(url, poster);
+                } else if (!item.detailLoaded && !item.detailFailed) {
+                    repository.ensureDetails(item, new Repository.DetailsCallback() {
+                        @Override public void onDetails(MediaItem updated, boolean changed) {
+                            String loaded = updated.getPosterUrl();
+                            if (loaded != null && !loaded.isEmpty() && poster.isAttachedToWindow()) {
+                                imageLoader.load(loaded, poster);
+                            }
                         }
+                    });
+                }
+                repository.ensureTranslation(item, new Repository.DetailsCallback() {
+                    @Override public void onDetails(MediaItem updated, boolean changed) {
+                        if (changed && titleView.isAttachedToWindow()) titleView.setText(updated.title);
                     }
-                })
-                .setNegativeButton(I18n.s(R.string.cancel), null)
-                .show();
+                });
+            }
+        });
+        return card;
+    }
+
+    private void loadVisibleHeroPickerImages() {
+        ScrollView scroll = heroPickerScrollView;
+        if (scroll == null) return;
+        android.graphics.Rect viewport = new android.graphics.Rect();
+        if (!scroll.getGlobalVisibleRect(viewport)) return;
+        viewport.inset(0, -Ui.dp(this, 200));
+        int[] location = new int[2];
+        for (int i = heroPickerPendingImages.size() - 1; i >= 0; i--) {
+            View view = heroPickerPendingViews.get(i);
+            if (!view.isAttachedToWindow() || view.getHeight() == 0) continue;
+            view.getLocationOnScreen(location);
+            if (location[1] + view.getHeight() >= viewport.top && location[1] <= viewport.bottom) {
+                Runnable load = heroPickerPendingImages.remove(i);
+                heroPickerPendingViews.remove(i);
+                load.run();
+            }
+        }
+    }
+
+    private void openMovieHero(final MediaItem item) {
+        String url = item.getPosterUrl();
+        if (url != null && !url.isEmpty()) {
+            showHeroCropDialog(item, -1, url, null);
+            return;
+        }
+        if (item.detailFailed) {
+            Toast.makeText(MainActivity.this, I18n.s(R.string.poster_not_loaded), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        repository.ensureDetails(item, new Repository.DetailsCallback() {
+            @Override
+            public void onDetails(MediaItem updated, boolean changed) {
+                if (!isAlive()) return;
+                String poster = updated.getPosterUrl();
+                if (poster != null && !poster.isEmpty()) {
+                    showHeroCropDialog(updated, -1, poster, null);
+                } else {
+                    Toast.makeText(MainActivity.this, I18n.s(R.string.poster_not_loaded), Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+    }
+
+    private void loadShowSeasons(final MediaItem show) {
+        Toast.makeText(this, I18n.s(R.string.seasons_loading), Toast.LENGTH_SHORT).show();
+        repository.fetchShowSeasons(show, new Repository.SeasonsCallback() {
+            @Override
+            public void onLoaded(List<TraktClient.SeasonPoster> seasons, Exception error) {
+                if (!isAlive()) return;
+                if (error != null) {
+                    Toast.makeText(MainActivity.this, I18n.s(R.string.seasons_load_failed), Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (seasons == null || seasons.isEmpty()) {
+                    Toast.makeText(MainActivity.this, I18n.s(R.string.seasons_empty), Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                showSeasonPicker(show, seasons);
+            }
+        });
+    }
+
+    private void showSeasonPicker(final MediaItem show, final List<TraktClient.SeasonPoster> seasons) {
+        final Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_season_picker);
+        dialog.setCanceledOnTouchOutside(true);
+        dialog.setCancelable(true);
+
+        final View card = dialog.findViewById(R.id.seasonPickerCard);
+        final TextView title = dialog.findViewById(R.id.seasonPickerTitle);
+        final ImageView close = dialog.findViewById(R.id.seasonPickerClose);
+        final LinearLayout list = dialog.findViewById(R.id.seasonPickerList);
+
+        card.setBackground(Skin.card(palette, this));
+        card.setElevation(Ui.dp(this, 10));
+        title.setText(I18n.s(R.string.choose_season_title, show.title));
+        title.setTextColor(palette.textPrimary);
+        close.setBackground(Skin.ghostButton(palette, this));
+        close.setColorFilter(palette.textSecondary);
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dialog.dismiss(); }
+        });
+
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        int dialogWidth = Math.min(screenWidth - Ui.dp(this, 24), Ui.dp(this, 520));
+        int contentWidth = dialogWidth - Ui.dp(this, 28) - Ui.dp(this, 32);
+        int gap = Ui.dp(this, 10);
+        int cellWidth = Math.max(Ui.dp(this, 74), (contentWidth - gap * 2) / 3);
+        int posterHeight = cellWidth * 3 / 2;
+
+        for (int i = 0; i < seasons.size(); i += 3) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setBaselineAligned(false);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowLp.topMargin = i == 0 ? Ui.dp(this, 10) : Ui.dp(this, 14);
+            for (int c = 0; c < 3; c++) {
+                int index = i + c;
+                View cell;
+                if (index < seasons.size()) {
+                    final TraktClient.SeasonPoster season = seasons.get(index);
+                    final String label = seasonLabel(season.number);
+
+                    LinearLayout cardCell = new LinearLayout(this);
+                    cardCell.setOrientation(LinearLayout.VERTICAL);
+                    cardCell.setClickable(true);
+                    cardCell.setFocusable(true);
+                    cardCell.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            dialog.dismiss();
+                            showHeroCropDialog(show, season.number, season.posterUrl, null);
+                        }
+                    });
+
+                    PosterImageView poster = new PosterImageView(this);
+                    poster.setPlaceholder(label, true);
+                    cardCell.addView(poster, new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, posterHeight));
+                    if (season.posterUrl != null && !season.posterUrl.isEmpty()) {
+                        imageLoader.load(season.posterUrl, poster);
+                    }
+
+                    TextView labelView = new TextView(this);
+                    labelView.setText(label);
+                    labelView.setTextColor(palette.textPrimary);
+                    labelView.setTextSize(13f);
+                    labelView.setTypeface(Typeface.DEFAULT_BOLD);
+                    labelView.setIncludeFontPadding(false);
+                    labelView.setGravity(Gravity.CENTER);
+                    labelView.setSingleLine(true);
+                    labelView.setEllipsize(TextUtils.TruncateAt.END);
+                    LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    labelLp.topMargin = Ui.dp(this, 6);
+                    cardCell.addView(labelView, labelLp);
+
+                    StringBuilder sub = new StringBuilder();
+                    if (season.episodeCount > 0) {
+                        sub.append(I18n.quantity(R.plurals.episode_count, season.episodeCount));
+                    }
+                    String seasonTitle = season.title == null ? "" : season.title.trim();
+                    String lowerTitle = seasonTitle.toLowerCase(java.util.Locale.ROOT);
+                    boolean redundantTitle = lowerTitle.contains("season") || lowerTitle.contains("special")
+                            || seasonTitle.equals(label);
+                    if (!seasonTitle.isEmpty() && !redundantTitle) {
+                        if (sub.length() > 0) sub.append(" · ");
+                        sub.append(seasonTitle);
+                    }
+                    if (sub.length() > 0) {
+                        TextView subView = new TextView(this);
+                        subView.setText(sub.toString());
+                        subView.setTextColor(palette.textSecondary);
+                        subView.setTextSize(11f);
+                        subView.setIncludeFontPadding(false);
+                        subView.setGravity(Gravity.CENTER);
+                        subView.setSingleLine(true);
+                        subView.setEllipsize(TextUtils.TruncateAt.END);
+                        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        subLp.topMargin = Ui.dp(this, 1);
+                        cardCell.addView(subView, subLp);
+                    }
+                    cell = cardCell;
+                } else {
+                    cell = new View(this);
+                }
+                LinearLayout.LayoutParams cellLp = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (c > 0) cellLp.leftMargin = gap;
+                row.addView(cell, cellLp);
+            }
+            list.addView(row, rowLp);
+        }
+
+        int rowCount = (seasons.size() + 2) / 3;
+        int desiredHeight = Ui.dp(this, 70) + rowCount * (posterHeight + Ui.dp(this, 56));
+        int dialogHeight = Math.min(desiredHeight, Math.round(screenHeight * 0.82f));
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.width = dialogWidth;
+            lp.height = dialogHeight;
+            lp.gravity = Gravity.CENTER;
+            lp.dimAmount = 0.58f;
+            w.setAttributes(lp);
+        }
+        dialog.show();
     }
 
     private void chooseHeroImage() {
@@ -1279,14 +1810,15 @@ public class MainActivity extends BaseActivity {
                             Toast.makeText(MainActivity.this, I18n.s(R.string.image_import_failed), Toast.LENGTH_SHORT).show();
                             return;
                         }
-                        showHeroCropDialog(null, null, target.getAbsolutePath());
+                        showHeroCropDialog(null, -1, null, target.getAbsolutePath());
                     }
                 });
             }
         }, "hero-image-import").start();
     }
 
-    private void showHeroCropDialog(final MediaItem item, final String imageUrl, final String localPath) {
+    private void showHeroCropDialog(final MediaItem item, final int seasonNumber,
+                                    final String imageUrl, final String localPath) {
         final View content = LayoutInflater.from(this).inflate(R.layout.dialog_hero_crop, null);
         final SmartCropImageView preview = content.findViewById(R.id.heroCropPreview);
         preview.setManualFocus(prefs.getHeroFocusX(), prefs.getHeroFocusY());
@@ -1344,7 +1876,7 @@ public class MainActivity extends BaseActivity {
                         }
                         prefs.setHeroFocus(preview.getFocusX(), preview.getFocusY());
                         if (item != null) {
-                            setHero(item, preview.getFocusX(), preview.getFocusY());
+                            setHero(item, seasonNumber, imageUrl, preview.getFocusX(), preview.getFocusY());
                         } else {
                             setUploadedHero(localPath, preview.getFocusX(), preview.getFocusY());
                         }

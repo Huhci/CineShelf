@@ -25,6 +25,8 @@ public final class Prefs {
     private static final String KEY_AVATAR_URL = "account_avatar_url";
     private static final String KEY_HERO_ITEM = "hero_item_key";
     private static final String KEY_HERO_IMAGE_PATH = "hero_image_path";
+    private static final String KEY_HERO_POSTER_URL = "hero_poster_url";
+    private static final String KEY_HERO_SEASON = "hero_season_number";
     private static final String KEY_HERO_FOCUS_X = "hero_focus_x";
     private static final String KEY_HERO_FOCUS_Y = "hero_focus_y";
 
@@ -86,6 +88,20 @@ public final class Prefs {
 
     public void setHeroImagePath(String path) {
         sp.edit().putString(KEY_HERO_IMAGE_PATH, path == null ? "" : path).apply();
+    }
+
+    /** Poster URL chosen for the hero backdrop (the season poster for a TV show). */
+    public String getHeroPosterUrl() { return sp.getString(KEY_HERO_POSTER_URL, ""); }
+
+    public void setHeroPosterUrl(String url) {
+        sp.edit().putString(KEY_HERO_POSTER_URL, url == null ? "" : url).apply();
+    }
+
+    /** Selected season number for TV shows; -1 when the selection is not a season. */
+    public int getHeroSeasonNumber() { return sp.getInt(KEY_HERO_SEASON, -1); }
+
+    public void setHeroSeasonNumber(int number) {
+        sp.edit().putInt(KEY_HERO_SEASON, number).apply();
     }
 
     public float getHeroFocusX() { return clampFocus(sp.getFloat(KEY_HERO_FOCUS_X, 0.5f)); }

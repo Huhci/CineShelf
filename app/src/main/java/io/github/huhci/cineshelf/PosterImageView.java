@@ -21,9 +21,17 @@ import java.util.Locale;
  */
 public class PosterImageView extends View {
 
+    /** Draw the whole poster, scaled to cover the view. */
+    public static final int CROP_FULL = 0;
+    /** Show only the lower half of the poster (used for a cell peeking in from the top). */
+    public static final int CROP_LOWER_HALF = 1;
+    /** Show only the upper half of the poster (used for a cell peeking in from the bottom). */
+    public static final int CROP_UPPER_HALF = 2;
+
     private Bitmap bitmap;
     private String title = "";
     private boolean isShow;
+    private int cropMode = CROP_FULL;
 
     private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -34,6 +42,7 @@ public class PosterImageView extends View {
     private final Path clipPath = new Path();
     private final RectF rect = new RectF();
     private final RectF dst = new RectF();
+    private final float[] cornerRadii = new float[8];
     private final float radius;
     private final float density;
 
@@ -68,6 +77,12 @@ public class PosterImageView extends View {
         invalidate();
     }
 
+    /** Selects full, lower-half or upper-half rendering. */
+    public void setCropMode(int mode) {
+        this.cropMode = mode == CROP_LOWER_HALF || mode == CROP_UPPER_HALF ? mode : CROP_FULL;
+        invalidate();
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);
@@ -91,31 +106,53 @@ public class PosterImageView extends View {
         if (w <= 0 || h <= 0) {
             return;
         }
+        boolean half = cropMode != CROP_FULL;
+        float fullHeight = half ? h * 2f : h;
+
         rect.set(0, 0, w, h);
         clipPath.reset();
-        clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+        if (cropMode == CROP_LOWER_HALF) {
+            // Straight cut at the top, rounded poster bottom edge.
+            cornerRadii[0] = 0; cornerRadii[1] = 0;
+            cornerRadii[2] = 0; cornerRadii[3] = 0;
+            cornerRadii[4] = radius; cornerRadii[5] = radius;
+            cornerRadii[6] = radius; cornerRadii[7] = radius;
+            clipPath.addRoundRect(rect, cornerRadii, Path.Direction.CW);
+        } else if (cropMode == CROP_UPPER_HALF) {
+            // Rounded poster top edge, straight cut at the bottom.
+            cornerRadii[0] = radius; cornerRadii[1] = radius;
+            cornerRadii[2] = radius; cornerRadii[3] = radius;
+            cornerRadii[4] = 0; cornerRadii[5] = 0;
+            cornerRadii[6] = 0; cornerRadii[7] = 0;
+            clipPath.addRoundRect(rect, cornerRadii, Path.Direction.CW);
+        } else {
+            clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+        }
         int save = canvas.save();
         canvas.clipPath(clipPath);
+        if (cropMode == CROP_LOWER_HALF) {
+            canvas.translate(0, -h);
+        }
 
         if (bitmap != null && !bitmap.isRecycled() && bitmap.getWidth() > 0 && bitmap.getHeight() > 0) {
-            float scale = Math.max(w / bitmap.getWidth(), h / bitmap.getHeight());
+            float scale = Math.max(w / bitmap.getWidth(), fullHeight / bitmap.getHeight());
             float dw = bitmap.getWidth() * scale;
             float dh = bitmap.getHeight() * scale;
             float left = (w - dw) / 2f;
-            float top = (h - dh) / 2f;
+            float top = (fullHeight - dh) / 2f;
             dst.set(left, top, left + dw, top + dh);
             canvas.drawBitmap(bitmap, null, dst, bitmapPaint);
 
-            scrimPaint.setShader(new LinearGradient(0, h * 0.62f, 0, h,
+            scrimPaint.setShader(new LinearGradient(0, fullHeight * 0.62f, 0, fullHeight,
                     0x00000000, 0x66000000, Shader.TileMode.CLAMP));
-            canvas.drawRect(0, h * 0.62f, w, h, scrimPaint);
+            canvas.drawRect(0, fullHeight * 0.62f, w, fullHeight, scrimPaint);
             scrimPaint.setShader(null);
         } else {
-            drawPlaceholder(canvas, w, h);
+            drawPlaceholder(canvas, w, fullHeight);
         }
 
         canvas.restoreToCount(save);
-        canvas.drawRoundRect(rect, radius, radius, borderPaint);
+        canvas.drawPath(clipPath, borderPaint);
     }
 
     private void drawPlaceholder(Canvas canvas, float w, float h) {
